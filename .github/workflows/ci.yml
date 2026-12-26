@@ -74,6 +74,11 @@ on:
       - "!worker/**"
   # After an automatic merge, which starts no workflow (dependabot-merge.yml).
   workflow_dispatch:
+    inputs:
+      gui_matrix:
+        description: Render all English and Russian GUI previews on Windows
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -146,6 +151,21 @@ jobs:
           fi
           echo "CACHE_ON_FAILURE=true" >> "$GITHUB_ENV"
       - run: cargo test --workspace --all-features
+      - name: Check desktop language switching without a window
+        if: runner.os == 'Windows'
+        run: cargo xtask gui-preview --scenario language-switch --scale 1.5
+      - name: Render the GUI preview matrix
+        if: runner.os == 'Windows' && inputs.gui_matrix
+        run: cargo xtask gui-preview --scenario all --matrix --out target/gui-matrix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows' && inputs.gui_matrix && always()
+        with:
+          name: gui-matrix
+          path: |
+            target/gui-matrix/run-*/*.png
+            target/gui-matrix/run-*/*.json
+            target/gui-matrix/run-*/*.jsonl
+          retention-days: 7
       - name: Validate registry manifests
         if: matrix.os == 'ubuntu-latest'
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry

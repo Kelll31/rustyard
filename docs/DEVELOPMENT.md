@@ -27,9 +27,32 @@ The commands of `rustyard-registry`, `rustyard-compat` and `app-check`: [CI-TOOL
 - `comments [<path>...]`: finds [comments](#comments) that the code should replace, in the whole repository or in the paths you name.
 - `packages`: builds the `.deb` and `.rpm` ([packaging/README.md](../packaging/README.md#linux-packages)).
 - `e2e <path-to-rustyard>`: installs, updates and removes real apps with a built Rustyard. Set `RUSTYARD_HOME` to keep it away from your own installs.
+- `gui-preview` renders [desktop scenarios](#desktop-previews) without a window or screen capture.
 - `macos-app`: builds the macOS app bundle, below.
 - `merge-thanks <number>`: prints the comment that thanks a merged pull request's author with their [crew level and stamps](../CONTRIBUTING.md#crew-levels-and-stamps). The Thanks workflow posts it.
 - `site-web`: builds the website's browser code as WebAssembly: `site` for every page, and `home`, with the search, for the front page.
+
+## Desktop previews
+
+Use the pinned Rust toolchain from the workspace root. After the first build has cached the workspace dependencies, these commands also work with `CARGO_NET_OFFLINE=true`.
+
+```sh
+cargo xtask gui-preview --scenario language-switch --system ru-RU --theme dark --size 860x560 --scale 1.5 --out target/gui-preview
+cargo xtask gui-preview --scenario batch-cancel
+cargo xtask gui-preview --scenario all --matrix
+```
+
+Each invocation prints a new run directory. Open a PNG to see the iced view. Its JSON lists the logical window size, scale, theme, selected and resolved languages, screen, query, item count, visible text rectangles, scroll offsets and clickable labels found by hit testing. Points and rectangles use logical pixels. A text overflow warning means the paragraph needs more room than its layout box. Check the image because the text can extend into padding. The locator rejects missing or ambiguous visible labels.
+
+The default scenario scrolls the catalog, enters a search through the text input and opens a fixture card. It clicks the language controls in Settings and replays the choices on the card to check that navigation and the query survive. It reloads the saved config with an English system locale and clicks System. The batch scenario checks all 21 selected IDs before clicking Cancel.
+
+`events.jsonl` distinguishes widget events from messages sent directly to the model. The driver uses Tiny-Skia, the embedded index, fixture plans and an isolated, temporary profile. It skips startup probes, restricts messages before update, and processes only widget operations from the iced task queue. The desktop app and CLI have no preview switch. Native Windows dialogs, assistive technology and GPU rendering still need separate checks.
+
+To compare two runs, pass the first run directory as `--compare <directory>` with the same options on the same host. This compares the saved state, text and geometry for each frame and the complete frame list. It never writes to the reference. Only compare PNG pixels with matching fonts, platform and renderer. A complete run has a `success.json` with frame names and elapsed milliseconds.
+
+To exercise the error path, use `--scenario missing-button`, `--scenario blocked-action` or `--scenario timeout --timeout-ms 50`. Each should exit with an error and print the last frame path.
+
+The matrix uses fixed settings for nine desktop views in English and Russian at 1180×780 and 860×560, both themes and 100% and 150% scale. Windows adds the 480×360 setup view for a total of 76 pairs. Other platforms render 72 pairs. CI runs the short scenario on Windows. Select `gui_matrix` when running CI manually to download the full set from the workflow artifacts.
 
 ## Comments
 
