@@ -5534,6 +5534,7 @@ dependencies = [
  "sha2",
  "syn 3.0.10",
  "tar",
+ "toml",
 ]
 
 [[package]]

@@ -230,6 +230,8 @@ settings_questions_desc = "获取帮助、推荐应用，或与我们和其他�
 settings_join_discord = "加入我们的 Discord →"
 settings_version = "Rustyard {version}"
 settings_license_platform = "MIT 许可证 · {platform}"
+settings_logo_credit = "Rust 标志 © Rust Foundation，采用 CC-BY 4.0 许可。标志取自 rust-lang/rust-artwork，已转换为 PNG 并重新配色。Rustyard 与 Rust Foundation 无关联，也未获其背书。"
+settings_font_credit = "Geist 和 Geist Mono 字体由 Vercel 设计，采用 SIL Open Font License 1.1 许可。"
 settings_made_by = "开发团队"
 settings_credits_summary = "Rustyard 由 {employer} 的 AI 工程师 {names} 共同打造，项目始于 2026 年 12 月。"
 

@@ -230,6 +230,8 @@ settings_questions_desc = "Get help, suggest apps or just chat with us and other
 settings_join_discord = "Join our Discord →"
 settings_version = "Rustyard {version}"
 settings_license_platform = "MIT license · {platform}"
+settings_logo_credit = "Rust logo © Rust Foundation, CC-BY 4.0, from rust-lang/rust-artwork (converted to PNG and recoloured). Rustyard is not affiliated with or endorsed by the Rust Foundation."
+settings_font_credit = "Geist and Geist Mono by Vercel, SIL Open Font License 1.1."
 settings_made_by = "Made by"
 settings_credits_summary = "Rustyard is a team effort by {names}, AI engineers at {employer}. They started the project together in December 2026."
 

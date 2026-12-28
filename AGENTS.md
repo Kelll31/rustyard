@@ -36,6 +36,13 @@ test. The exceptions and their markers are in [docs/DEVELOPMENT.md](docs/DEVELOP
   the check: fix the code, or delete the comment.
 - Do not loosen the check in `crates/xtask/src/comments.rs` to make a change pass.
 
+## Desktop text
+
+Use the current `I18n` for desktop text, including setup, tooltips and errors. Add each key to
+`crates/rustyard/locales/{en,zh-CN,ja,ru}.toml` with the same placeholders. Pass values from the
+app, config or registry as arguments. Keep labels out of Rust literals and out of program logic.
+Run the [desktop text checks](docs/DEVELOPMENT.md#desktop-text) before finishing a GUI change.
+
 ## Merging a pull request that adds an app
 
 The New app check decides whether an app is safe to list; an agent does not. Only malware stops an

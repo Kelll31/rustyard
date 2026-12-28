@@ -49,6 +49,27 @@ Rust and CSS files have no comments, with the exceptions below. Agents and peopl
 
 The check cannot tell whether an `EXTERNAL` comment is true. In review, ask whether we could change the thing it describes. If we could, change it and delete the comment.
 
+## Desktop text
+
+Use the active `I18n` in the desktop app and Windows setup. Put the whole message in
+[`crates/rustyard/locales`](../crates/rustyard/locales). Add the same key and named placeholders to
+`en.toml`, `zh-CN.toml`, `ja.toml` and `ru.toml` in one change. Translators can reorder the placeholders.
+For example, use `t.settings_version(VERSION)` for the version. Read app names, counts, paths and
+other changing values from the registry or runtime state. Use IDs or enums for decisions so a
+translation change cannot change behavior.
+
+```sh
+cargo test -p xtask --test desktop_i18n
+cargo test -p rustyard --all-features every_translation_file_covers_every_english_key
+```
+
+Both run in the workspace tests in CI. The first checks common desktop widgets and helpers for
+literal text, including inside iced layout macros. It also checks calls to catalog methods for
+hardcoded values such as a version, count or path. Symbols, known brand names and test fixtures can
+stay in Rust. Review new helpers and text passed across functions by hand. Add new text-bearing
+widget arguments to [the check](../crates/xtask/tests/desktop_i18n.rs) with a failing example.
+The second checks for missing translations. The build checks unknown keys and placeholders.
+
 ## The API and WebAssembly
 
 `crates/core/src/api.rs` defines the JSON that `--json`, `rustyard mcp`, rustyard.store/api/v1 and the Worker return. Other people's programs read it, so within `api::SCHEMA` fields are only added, never renamed or removed. Update `site/openapi.json` in the same change.
