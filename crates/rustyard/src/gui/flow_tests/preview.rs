@@ -226,7 +226,7 @@ impl Run {
         self.tree = Tree::empty();
         self.size = size;
         let mut paths = Paths::under(self.out.join("home"));
-        paths.data = PathBuf::from("/fixtures/Rustyard (тест)");
+        paths.data = PathBuf::from("/fixtures/Rustyard (test)");
         paths.bin = paths.data.join("bin");
         paths.isolated = true;
         let config = Config {

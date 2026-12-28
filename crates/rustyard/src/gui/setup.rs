@@ -574,7 +574,7 @@ fn detail<'a>(words: text::Text<'a>) -> Element<'a, Message> {
 pub(super) fn preview<R>(locale: rustyard_core::config::Locale, render: impl FnOnce(Element<'_, ()>, Size) -> R) -> R {
     let paths = Paths {
         isolated: true,
-        ..Paths::under(PathBuf::from(r"C:\Users\Тест (Ёж)\AppData\Local"))
+        ..Paths::under(PathBuf::from(r"C:\Users\Test (User)\AppData\Local"))
     };
     let setup = Setup::new_with_locale(paths, Arc::default(), true, locale);
     render(setup.view().map(|_| ()), SIZE)

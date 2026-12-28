@@ -85,7 +85,7 @@ impl Run {
             Screen::Port => self.send(app, Message::Nav(Page::Port))?,
             Screen::Search | Screen::Empty => {
                 let query = if screen == Screen::Empty {
-                    "ёжик_975999"
+                    "hedgehog_975999"
                 } else {
                     self.opts.query.as_deref().unwrap_or("grep")
                 };

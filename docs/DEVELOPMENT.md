@@ -43,7 +43,7 @@ cargo xtask gui-preview --list --json
 cargo xtask gui-preview --screen settings --locale ja --json
 cargo xtask gui-preview --screen search --query "text editor" --locale en --json
 cargo xtask gui-preview --screen card --app bat --step scroll:400 --locale zh-CN --json
-cargo xtask gui-preview --screen settings --locale en --step "click:Русский" --step "click:日本語" --json
+cargo xtask gui-preview --screen settings --locale ja --step click:English --json
 cargo xtask gui-preview --screen batch --step cancel --json
 ```
 

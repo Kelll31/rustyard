@@ -177,7 +177,7 @@ mod tests {
         let (out, forwarded) = options(&args).unwrap();
         assert_eq!(out, "my previews");
         assert_eq!(forwarded, ["--scenario", "language-switch", "--theme", "dark"]);
-        assert_eq!(options(&["--out=кадры"]).unwrap().0, "кадры");
+        assert_eq!(options(&["--out=frames"]).unwrap().0, "frames");
         assert_eq!(options(&[]).unwrap().0, "target/gui-preview");
         assert!(options(&["--out", "--matrix"]).is_err());
         assert!(options(&["--out="]).is_err());
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn report_links_to_all_frames_and_the_last_one() {
-        let out = std::env::temp_dir().join("кадры теста");
+        let out = std::env::temp_dir().join("test frames");
         let report = success(&out, json!({"frames":["before","after"], "elapsed_ms":12})).unwrap();
         assert_eq!(report["ok"], true);
         assert_eq!(report["elapsed_ms"], 12);

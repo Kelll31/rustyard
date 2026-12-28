@@ -251,7 +251,7 @@ fn a_narrow_button_reports_the_actual_paragraph_overflow() {
     let renderer = software_renderer();
     let size = Size::new(360.0, 80.0);
     for (width, expected) in [(45, 1), (300, 0)] {
-        let label = iced::widget::text("Установить").wrapping(text::Wrapping::None);
+        let label = iced::widget::text("Install").wrapping(text::Wrapping::None);
         let mut button: Element<'_, ()> = iced::widget::button(label).width(width).into();
         let mut tree = Tree::new(&button);
         let widget = button.as_widget_mut();
