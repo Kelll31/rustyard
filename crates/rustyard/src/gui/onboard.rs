@@ -53,6 +53,11 @@ impl Walk {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn opened_at(&self) -> Instant {
+        self.opened
+    }
+
     pub(super) fn settled(&self) -> bool {
         match self.stage {
             Stage::Welcome => self.t > 2.0 && self.clock > 1.3,

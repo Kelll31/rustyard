@@ -12,6 +12,8 @@ impl Rustyard {
         watch: bool,
     ) -> Task<Message> {
         let t = self.t();
+        #[cfg(test)]
+        flow_tests::preview::require_live("installing applications");
         let label = if update { "Updating…" } else { "Installing…" };
         let (running, plans): (Vec<Plan>, Vec<Plan>) = plans.into_iter().partition(|p| self.busy.contains_key(&p.id));
         if !running.is_empty() {

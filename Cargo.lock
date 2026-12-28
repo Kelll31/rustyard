@@ -3515,6 +3515,7 @@ version = "0.55.0"
 dependencies = [
  "clap",
  "iced",
+ "iced_runtime",
  "image",
  "rustyard-core",
  "serde",

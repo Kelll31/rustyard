@@ -1,3 +1,5 @@
+pub(super) mod preview;
+
 use super::*;
 use rustyard_core::assets::Format;
 use rustyard_core::install::Check;

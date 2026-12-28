@@ -21,6 +21,8 @@ mod sidebar;
 mod smooth;
 mod style;
 mod takeover;
+#[cfg(test)]
+mod visual;
 
 use i18n::{I18n, SyncStatus};
 use iced::widget::{
@@ -438,6 +440,8 @@ fn work<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
     to: impl Fn(T) -> Message + Send + 'static,
 ) -> Task<Message> {
+    #[cfg(test)]
+    flow_tests::preview::require_live("background work");
     let (tx, rx) = iced::futures::channel::oneshot::channel();
     std::thread::spawn(move || {
         let _ = tx.send(f());
@@ -935,13 +939,49 @@ impl Rustyard {
                 .is_some_and(|e| !self_install::is_installed_copy(&paths, e))
             && managed.is_none();
         let place = WindowPlace::load(&paths);
-        let mut state = Rustyard {
-            installable,
-            start_menu: own,
+        let mut state = Self::initial_state(paths, config, system_locale, host, index, receipts, place);
+        state.installable = installable;
+        state.start_menu = own;
+        state.exe = exe;
+        state.managed = managed;
+        state.notice = notice.map(|n| (n, true));
+        state.pending = pending;
+        if !state.config.oxidize_seen {
+            state.walk = Some(onboard::Walk::new());
+        }
+        let replaced = state.receipts.iter().any(|r| !r.replaces.is_empty());
+        let paths = state.paths.clone();
+        let tasks = Task::batch([
+            if replaced || replace::behind(&state.paths) {
+                work(move || drop(replace::sync(&paths)), |()| Message::Nothing).discard()
+            } else {
+                Task::none()
+            },
+            iced::system::theme().map(Message::SystemTheme),
+            Task::done(Message::Recheck),
+            Task::done(Message::Scan),
+            state.load_icons(),
+            place::restore(place),
+        ]);
+        (state, tasks)
+    }
+
+    fn initial_state(
+        paths: Paths,
+        config: Config,
+        system_locale: Locale,
+        host: Host,
+        index: Arc<Index>,
+        receipts: Vec<Receipt>,
+        place: Option<WindowPlace>,
+    ) -> Self {
+        Rustyard {
+            installable: false,
+            start_menu: None,
             own_update: OwnUpdate::Idle,
             own_run: None,
-            exe,
-            managed,
+            exe: None,
+            managed: None,
             homebrew_offer: None,
             paths,
             config,
@@ -967,7 +1007,7 @@ impl Rustyard {
             dialog: None,
             waiting: VecDeque::new(),
             show_tech: false,
-            notice: notice.map(|n| (n, true)),
+            notice: None,
             syncing: false,
             auto_updated: false,
             sync_status: SyncStatus::Cached,
@@ -977,7 +1017,7 @@ impl Rustyard {
             path_status: None,
             icons: HashMap::new(),
             icon_loads: 0,
-            pending,
+            pending: Vec::new(),
             shown: PAGE,
             width: place.map_or(chrome::SIZE, |p| p.normal_size).width,
             place,
@@ -996,25 +1036,7 @@ impl Rustyard {
             search_filters: SearchFilters::default(),
             categories_open: false,
             featured: 0,
-        };
-        if !state.config.oxidize_seen {
-            state.walk = Some(onboard::Walk::new());
         }
-        let replaced = state.receipts.iter().any(|r| !r.replaces.is_empty());
-        let paths = state.paths.clone();
-        let tasks = Task::batch([
-            if replaced || replace::behind(&state.paths) {
-                work(move || drop(replace::sync(&paths)), |()| Message::Nothing).discard()
-            } else {
-                Task::none()
-            },
-            iced::system::theme().map(Message::SystemTheme),
-            Task::done(Message::Recheck),
-            Task::done(Message::Scan),
-            state.load_icons(),
-            place::restore(place),
-        ]);
-        (state, tasks)
     }
 
     fn subscription(&self) -> iced::Subscription<Message> {
@@ -1070,6 +1092,8 @@ impl Rustyard {
     }
 
     fn load_icons(&mut self) -> Task<Message> {
+        #[cfg(test)]
+        flow_tests::preview::require_live("icon downloads");
         let mut apps: Vec<&App> = self.index.every_app().collect();
         apps.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
         let mut urls = Vec::new();
