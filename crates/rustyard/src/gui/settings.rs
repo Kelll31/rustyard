@@ -175,6 +175,24 @@ impl Rustyard {
                 .interaction(mouse::Interaction::Pointer)
                 .on_press(Message::LanguageMenu(language_menu::Action::Open))
                 .into(),
+                setting(
+                    t.shortcuts_title().into(),
+                    vec![],
+                    Some(
+                        button(
+                            row![
+                                t.text(t.common_open()).size(13),
+                                shortcuts::keycap(t, t.shortcuts_help_key())
+                            ]
+                            .spacing(8)
+                            .align_y(Alignment::Center)
+                        )
+                        .padding([5, 12])
+                        .style(style::secondary)
+                        .on_press(Message::ToggleShortcuts)
+                        .into(),
+                    ),
+                ),
             ]),
             Space::new().height(4),
             caps(t, t.settings_oxidize()),

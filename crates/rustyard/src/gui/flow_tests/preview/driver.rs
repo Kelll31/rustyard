@@ -142,6 +142,8 @@ impl Run {
             Message::Nav(_) => "Nav",
             Message::SetTheme(_) => "SetTheme",
             Message::Back => "Back",
+            Message::ToggleShortcuts => "ToggleShortcuts",
+            Message::Escape => "Escape",
             Message::ToggleTech => "ToggleTech",
             Message::ToggleCategories => "ToggleCategories",
             Message::Category(_) => "Category",
@@ -219,6 +221,7 @@ impl Run {
             let node = self.layout(&mut view, self.size);
             for event in events {
                 self.log(json!({"event":format!("{event:?}"),"point":[at.x,at.y]}))?;
+                let mut shell = Shell::new(&mut messages);
                 view.as_widget_mut().update(
                     &mut self.tree,
                     &event,
@@ -226,13 +229,15 @@ impl Run {
                     mouse::Cursor::Available(at),
                     &self.renderer,
                     &mut clipboard::Null,
-                    &mut Shell::new(&mut messages),
+                    &mut shell,
                     &Rectangle::with_size(self.size),
                 );
-                if app.language_menu.is_some()
-                    && let Some(message) = language_menu::shortcut(event)
+                if app.language_menu.is_some() && !app.modal() {
+                    messages.extend(language_menu::shortcut(event));
+                } else if !shell.is_event_captured()
+                    && let Event::Keyboard(key) = event
                 {
-                    messages.push(message);
+                    messages.extend(shortcut(key));
                 }
             }
         }

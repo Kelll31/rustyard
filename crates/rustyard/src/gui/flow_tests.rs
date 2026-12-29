@@ -66,6 +66,7 @@ fn plan(id: &str, format: Format) -> Plan {
 
 fn asked(app: &Rustyard) -> Option<&str> {
     match app.dialog.as_ref()? {
+        Dialog::Shortcuts => None,
         Dialog::Install { plans, .. } => Some(&plans[0].id),
         Dialog::Replace { choices, .. } => Some(&choices.rows[0].id),
         Dialog::Uninstall(r) => Some(&r.id),
@@ -101,6 +102,11 @@ fn receipt(id: &str, replaces: &[(&str, NameMode)]) -> Receipt {
 fn escape(repeat: bool) -> iced::keyboard::Event {
     use iced::keyboard::key::{Code, Named};
     key_press(Named::Escape, Code::Escape, repeat)
+}
+
+fn f1(repeat: bool) -> iced::keyboard::Event {
+    use iced::keyboard::key::{Code, Named};
+    key_press(Named::F1, Code::F1, repeat)
 }
 
 fn key_press(
@@ -434,6 +440,57 @@ fn escape_closes_what_is_on_top() {
     press_escape(&mut app);
     assert!(app.walk.is_none());
     assert!(shortcut(escape(true)).is_none(), "a held key closes one thing");
+}
+
+#[test]
+fn keyboard_shortcuts_follow_the_page_without_dismissing_it() {
+    let (_home, mut app) = opened("shortcuts-page");
+    let renderer = visual::software_renderer();
+    let labels = |app: &Rustyard| {
+        visual::lay_out(app.shortcuts(), iced::Size::new(532., 512.), &renderer)
+            .1
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect::<Vec<_>>()
+    };
+    let toggle = shortcut(f1(false)).unwrap();
+    assert!(shortcut(f1(true)).is_none());
+    let _ = app.update(Message::Query("grep".into()));
+    let _ = app.update(Message::ToggleFeatures);
+    let _ = app.update(Message::Open("ripgrep".into()));
+    let _ = app.update(toggle.clone());
+    assert!(matches!(app.dialog, Some(Dialog::Shortcuts)));
+    assert!(labels(&app).contains(&app.back_label()));
+    assert!(!labels(&app).contains(&app.t().shortcuts_close_filters().to_owned()));
+    assert_eq!(app.update(Message::FocusSearch).units(), 0);
+    let _ = app.update(Message::Back);
+    press_escape(&mut app);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.detail.as_deref(), Some("ripgrep"));
+    press_escape(&mut app);
+    let _ = app.update(toggle.clone());
+    assert!(labels(&app).contains(&app.t().shortcuts_close_filters().to_owned()));
+    let _ = app.update(toggle);
+    assert!(app.dialog.is_none() && app.features_open);
+    assert_eq!(app.query, "grep");
+}
+
+#[test]
+fn keyboard_shortcuts_preserve_pending_confirmation_dialogs() {
+    let (_home, mut app) = opened("shortcuts-dialog");
+    let id = ids(&app, 1).remove(0);
+    app.receipts = vec![receipt(&id, &[])];
+    let _ = app.update(Message::ToggleShortcuts);
+    let _ = app.update(Message::AskUninstall(id.clone()));
+    assert!(matches!(app.dialog, Some(Dialog::Shortcuts)));
+    let _ = app.update(Message::Cancel);
+    assert_eq!(asked(&app), Some(id.as_str()));
+    let _ = app.update(Message::ToggleShortcuts);
+    assert_eq!(asked(&app), Some(id.as_str()));
+    let _ = app.update(Message::Cancel);
+    let _ = app.update(Message::Onboard(onboard::Act::Open));
+    let _ = app.update(Message::ToggleShortcuts);
+    assert!(app.dialog.is_none() && app.walk.is_some());
 }
 
 #[test]

@@ -72,7 +72,7 @@ pub(super) fn catalog(index: &Index) -> Value {
         "locales":Locale::ALL.map(|l|l.code()),
         "doctor":["--doctor","--fail-on-issues"],
         "themes":["light","dark"],
-        "steps":["click:LABEL","at:X,Y","scroll:PIXELS","back","cancel"],
+        "steps":["click:LABEL","at:X,Y","scroll:PIXELS","f1","escape","back","cancel"],
         "capture":["--capture LABEL","--occurrence 1","--parent 1","--padding 6"],
         "examples":["--screen settings --locale ru","--screen card --app ripgrep --step scroll:500","--screen search --query editor","--screen batch --step cancel"],
         "apps":index.every_app().map(|a|a.id()).collect::<Vec<_>>()
@@ -227,6 +227,11 @@ impl Run {
                 self.events(app, at, [Event::Mouse(wheel)])?;
                 return Ok(());
             }
+            None if matches!(step, "f1" | "escape") => {
+                let key = if step == "f1" { f1(false) } else { escape(false) };
+                self.events(app, area.center(), [Event::Keyboard(key)])?;
+                return Ok(());
+            }
             None if step == "back" && app.detail.is_some() && app.dialog.is_none() => {
                 return self.send(app, Message::Back);
             }
@@ -247,6 +252,30 @@ fn parse_point(xy: &str, area: Rectangle) -> Result<Point, String> {
         .and_then(|(x, y)| Some(Point::new(x.parse().ok()?, y.parse().ok()?)))
         .filter(|p| area.contains(*p))
         .ok_or_else(|| format!("expected at:X,Y inside {area:?}"))
+}
+
+#[test]
+fn keyboard_shortcuts_keep_the_search_cursor_and_ignore_typing_behind_the_guide() -> Result<(), String> {
+    use iced::keyboard::key::{Code, Named};
+    let (home, mut app) = opened("shortcuts-focus");
+    fs::create_dir_all(&home.0).map_err(|e| e.to_string())?;
+    let opts = Options::try_parse_from(["gui-preview", "--screen", "search"]).unwrap();
+    let mut run = Run::new(app.index.clone(), opts, home.0.clone())?;
+    run.prepare(&mut app, Screen::Search)?;
+    let task = app.update(Message::FocusSearch);
+    run.drain(&mut app, task)?;
+    let at = Point::ORIGIN;
+    let left = Event::Keyboard(key_press(Named::ArrowLeft, Code::ArrowLeft, false));
+    run.events(&mut app, at, [left.clone()])?;
+    run.interact(&mut app, "f1")?;
+    assert!(matches!(app.dialog, Some(Dialog::Shortcuts)));
+    run.events(&mut app, at, [left, Event::Keyboard(f1(true))])?;
+    assert_eq!(run.type_text(&mut app, at, "ignored")?, 0);
+    run.interact(&mut app, "escape")?;
+    assert!(app.dialog.is_none());
+    run.type_text(&mut app, at, "!")?;
+    assert_eq!(app.query, "gre!p");
+    Ok(())
 }
 
 #[test]

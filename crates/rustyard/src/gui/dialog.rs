@@ -213,6 +213,7 @@ impl Rustyard {
         let t = self.t();
         let locale = self.locale();
         match d {
+            Dialog::Shortcuts => self.shortcuts(),
             Dialog::Install {
                 plans,
                 update,

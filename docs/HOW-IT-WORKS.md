@@ -29,6 +29,8 @@ registry/apps/*.toml ──(GitHub Actions)─────────▶ index.
 
 The app and `rustyard search` search the registry on your computer, and rustyard.store runs the same search code in your browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
 
+Press `F1` in the desktop app or open **Settings → Keyboard shortcuts** to see how to focus search and, on an app page, how to go back. Press `F1` or `Escape` to close the guide and continue typing where you left off.
+
 ### Features
 
 Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". It matches the words against the names and aliases in [`registry/features.toml`](../registry/features.toml) by fixed rules; no AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each linking the project's own page.
