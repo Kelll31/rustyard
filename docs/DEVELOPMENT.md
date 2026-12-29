@@ -69,6 +69,21 @@ The default scenario scrolls the catalog, enters a search through the text input
 
 To compare two runs, pass the first run directory as `--compare <directory>` with the same options on the same host. This compares the saved state, text and geometry for each frame and the complete frame list. It never writes to the reference. Only compare PNG pixels with matching fonts, platform and renderer. A complete run has a `success.json` with frame names and elapsed milliseconds.
 
+### Visual Diff
+
+```powershell
+$baseline = cargo xtask gui-preview --screen settings --locale en --json | ConvertFrom-Json
+cargo xtask gui-preview --screen settings --locale ru --diff $baseline.directory --json
+```
+
+Give `--diff` the first run's `directory` to compare matching frames or its `png` to compare just the
+final frame. Use the same dimensions, fonts and platform. Each differing frame gets a highlighted
+PNG. Read `diff.changed_frames` and `diff.frames` in the JSON response or open `diff.json` for pixel
+counts, percentages and bounding rectangles in physical pixels. The reference stays untouched.
+
+The default comparison is exact. With `--tolerance 3`, a pixel changes when any RGBA channel differs
+by more than 3 on the 0–255 scale. Add `--fail-on-diff` for a nonzero exit after the report is saved.
+
 To exercise the error path, use `--scenario missing-button`, `--scenario blocked-action` or `--scenario timeout --timeout-ms 50`. Each should exit with an error and print the last frame path.
 
 The matrix renders nine desktop views in English, Simplified Chinese, Japanese and Russian at 1180×780 and 860×560, both themes and 100% and 150% scale. That produces 288 images. Windows adds 16 setup images at 480×360 for a total of 304. Use the same fonts as the desktop app for Chinese and Japanese, including Noto Sans CJK SC and JP on Linux. CI checks the JSON response and language switching on Windows. Select `gui_matrix` when running CI manually to download the full set from the workflow artifacts.

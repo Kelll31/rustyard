@@ -67,6 +67,7 @@ impl Screen {
 pub(super) fn catalog(index: &Index) -> Value {
     json!({
         "ok":true,
+        "diff":["--diff RUN_OR_PNG","--tolerance 0","--fail-on-diff"],
         "screens":Screen::value_variants().iter().map(|s|s.name()).collect::<Vec<_>>(),
         "locales":Locale::ALL.map(|l|l.code()),
         "themes":["light","dark"],

@@ -102,15 +102,29 @@ fn success(out: &Path, mut report: Value) -> Result<Value, String> {
     report["ok"] = json!(true);
     report["directory"] = json!(out);
     report["events"] = json!(out.join("events.jsonl"));
+    attach_diff(out, &mut report)?;
     report["png"] = last["png"].clone();
     report["metadata"] = last["metadata"].clone();
     report["frames"] = Value::Array(frames);
     Ok(report)
 }
 
+fn attach_diff(out: &Path, report: &mut Value) -> Result<(), String> {
+    let path = out.join("diff.json");
+    if path.is_file() {
+        let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        report["diff"] = serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        report["diff_report"] = json!(path);
+    }
+    Ok(())
+}
+
 fn failure(out: Option<&Path>, error: &str) -> Value {
     let mut report = json!({"ok":false, "error":error});
     let Some(out) = out else { return report };
+    if let Err(e) = attach_diff(out, &mut report) {
+        report["diff_error"] = json!(e);
+    }
     report["directory"] = json!(out);
     let file = out.join("events.jsonl");
     if let Ok(events) = fs::read_to_string(&file) {
@@ -207,6 +221,23 @@ mod tests {
             failure(None, "invalid options"),
             json!({"ok":false,"error":"invalid options"})
         );
+    }
+
+    #[test]
+    fn pixel_differences_survive_a_strict_failure() {
+        let out = std::env::temp_dir().join(format!("preview-diff-{}", std::process::id()));
+        fs::create_dir(&out).unwrap();
+        let path = out.join("diff.json");
+        let diff = json!({"changed_frames":1,"frames":[{"name":"settings","changed_pixels":4}]});
+        fs::write(&path, diff.to_string()).unwrap();
+        let passed = success(&out, json!({"frames":["settings"]})).unwrap();
+        let failed = failure(Some(&out), "pixels differ");
+        assert_eq!(passed["diff_report"], json!(path));
+        assert_eq!(passed["diff"], diff);
+        assert_eq!(failed["diff"], diff);
+        assert_eq!(failed["ok"], false);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(out).unwrap();
     }
 
     #[test]

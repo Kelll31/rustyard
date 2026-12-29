@@ -1,3 +1,4 @@
+mod diff;
 mod driver;
 mod matrix;
 mod scenarios;
@@ -64,6 +65,26 @@ struct Options {
     timeout_ms: u64,
     #[arg(long)]
     compare: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "RUN_OR_PNG",
+        conflicts_with = "compare",
+        help = "Compare every frame with a completed run or the final frame with a PNG"
+    )]
+    diff: Option<PathBuf>,
+    #[arg(
+        long,
+        requires = "diff",
+        help = "Ignore per-channel differences up to N (0–255, default 0)",
+        value_name = "N"
+    )]
+    tolerance: Option<u8>,
+    #[arg(
+        long,
+        requires = "diff",
+        help = "Fail after writing the full report if any pixels changed"
+    )]
+    fail_on_diff: bool,
 }
 
 fn parse_system(tag: &str) -> Result<Locale, String> {
@@ -195,11 +216,16 @@ impl Run {
         if self.opts.matrix != matches!(self.opts.scenario, Some(Scenario::All)) {
             return Err("use --scenario all and --matrix together".into());
         }
-        if let Some(dir) = &mut self.opts.compare {
+        let pixel_diff = self.opts.diff.is_some();
+        if let Some(dir) = self.opts.compare.as_mut().or(self.opts.diff.as_mut()) {
             if dir.is_relative() {
                 *dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(&*dir);
             }
-            if !dir.join("success.json").is_file() {
+            if pixel_diff && !dir.is_dir() {
+                if !dir.is_file() {
+                    return Err(format!("missing reference run or PNG: {}", dir.display()));
+                }
+            } else if !dir.join("success.json").is_file() {
                 return Err(format!("missing completed reference run: {}", dir.display()));
             }
         }
@@ -218,6 +244,15 @@ impl Run {
             if previous["frames"] != json!(self.frames) {
                 return Err("reference frame list differs".into());
             }
+        }
+        if let Some(reference) = &self.opts.diff {
+            diff::report(
+                &self.out,
+                &self.frames,
+                reference,
+                self.opts.tolerance.unwrap_or(0),
+                self.opts.fail_on_diff,
+            )?;
         }
         Ok(())
     }
