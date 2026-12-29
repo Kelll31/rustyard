@@ -141,13 +141,6 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
     };
     let (cat_chips, category) = chips("category");
     let (os_chips, os) = chips("os");
-    let sort = by_id("sort").and_then(|el| el.dyn_into::<HtmlSelectElement>().ok());
-    if let Some(sort) = &sort {
-        sort.set_value(&param("sort"));
-        if sort.selected_index() < 0 {
-            sort.set_value("");
-        }
-    }
     let fields: Vec<&HtmlInputElement> = [&input, &filter].into_iter().flatten().collect();
     let search = if fields.is_empty() {
         None
@@ -162,7 +155,7 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         features,
         unknown: unknown_line(document),
         os_chips,
-        sort,
+        sort: by_id("sort").and_then(|el| el.dyn_into().ok()),
         sort_default: html("sort-default"),
         more: html("more"),
         suggest: html("suggest"),
@@ -195,6 +188,16 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
                     field.set_value(&param("q"));
                 }
             }
+        }
+    }
+    if let Some(sort) = &catalog.sort {
+        if sort.value().is_empty() {
+            sort.set_value(&param("sort"));
+            if sort.selected_index() < 0 {
+                sort.set_value("");
+            }
+        } else {
+            catalog.remember();
         }
     }
     catalog.show();
