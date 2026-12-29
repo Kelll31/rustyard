@@ -1,5 +1,7 @@
 mod driver;
 mod matrix;
+
+mod capture;
 mod scenarios;
 mod screens;
 
@@ -48,6 +50,18 @@ struct Options {
         help = "Repeat to interact after a frame: click:LABEL, at:X,Y, scroll:PIXELS, back or cancel"
     )]
     step: Vec<String>,
+    #[arg(long, requires = "screen", value_name = "LABEL", value_parser = clap::builder::NonEmptyStringValueParser::new(), help = "Reveal and crop a label on the final screen")]
+    capture: Option<String>,
+    #[arg(long, requires = "capture", value_parser = clap::value_parser!(u32).range(1..), help = "Select a repeated label in layout order, starting at 1")]
+    occurrence: Option<u32>,
+    #[arg(
+        long,
+        requires = "capture",
+        help = "Crop the enclosing widget N levels up instead of just its label"
+    )]
+    parent: Option<u8>,
+    #[arg(long, requires = "capture", help = "Crop margin in logical pixels (default 6)")]
+    padding: Option<u16>,
     #[arg(long, value_enum, help = "Run a regression scenario (default language-switch)")]
     scenario: Option<Scenario>,
     #[arg(long, visible_alias = "locale", default_value = "ru-RU", value_parser = parse_system)]
@@ -205,6 +219,9 @@ impl Run {
         }
         if let Some(screen) = self.opts.screen {
             self.single(screen)?;
+            if let Some(label) = &self.opts.capture {
+                self.crop(label)?;
+            }
         } else {
             match self.opts.scenario.unwrap_or(Scenario::LanguageSwitch) {
                 Scenario::LanguageSwitch => self.language_switch()?,

@@ -105,6 +105,11 @@ fn success(out: &Path, mut report: Value) -> Result<Value, String> {
     report["png"] = last["png"].clone();
     report["metadata"] = last["metadata"].clone();
     report["frames"] = Value::Array(frames);
+    let path = out.join("capture.json");
+    if path.is_file() {
+        let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        report["capture"] = serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
     Ok(report)
 }
 

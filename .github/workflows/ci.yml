@@ -156,8 +156,9 @@ jobs:
       - name: Check desktop previews and language switching without a window
         if: runner.os == 'Windows'
         run: |
-          $shot = cargo xtask gui-preview --screen settings --locale ja --step click:English --json | ConvertFrom-Json
+          $shot = cargo xtask gui-preview --screen settings --locale ja --step click:English --capture English --parent 1 --json | ConvertFrom-Json
           if ($LASTEXITCODE -or !$shot.ok -or !(Test-Path -LiteralPath $shot.png)) { throw "Preview failed" }
+          if (!(Test-Path -LiteralPath $shot.capture.png)) { throw "Missing widget capture" }
           $frame = Get-Content -Raw -LiteralPath $shot.metadata | ConvertFrom-Json
           if ($frame.state.locale -ne 'en') { throw "Preview did not switch languages" }
           cargo xtask gui-preview --scenario language-switch --scale 1.5

@@ -71,6 +71,7 @@ pub(super) fn catalog(index: &Index) -> Value {
         "locales":Locale::ALL.map(|l|l.code()),
         "themes":["light","dark"],
         "steps":["click:LABEL","at:X,Y","scroll:PIXELS","back","cancel"],
+        "capture":["--capture LABEL","--occurrence 1","--parent 1","--padding 6"],
         "examples":["--screen settings --locale ru","--screen card --app ripgrep --step scroll:500","--screen search --query editor","--screen batch --step cancel"],
         "apps":index.every_app().map(|a|a.id()).collect::<Vec<_>>()
     })
@@ -178,6 +179,10 @@ impl Run {
             self.interact(&mut app, step)?;
             let name = Screen::current(&app).name();
             self.step(&app, name, &format!("{:02}-{name}", i + 1))?;
+        }
+        if self.opts.capture.is_some() {
+            let name = Screen::current(&app).name();
+            self.reveal(&mut app, name)?;
         }
         Ok(())
     }

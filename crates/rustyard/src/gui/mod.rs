@@ -1429,6 +1429,8 @@ impl Rustyard {
         };
         if let Some(modal) = modal {
             let dialog = container(modal).padding(24).max_width(580).style(style::panel);
+            #[cfg(test)]
+            let dialog = dialog.id(visual::DIALOG);
             layers = layers.push(opaque(
                 container(dialog)
                     .width(FILL)

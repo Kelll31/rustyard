@@ -53,6 +53,19 @@ Use `--list` for identifiers from the embedded catalog. `--locale` sets the simu
 
 Repeat `--step` to build a sequence. Use `click:LABEL` for a unique visible text or `at:X,Y` for a logical point from `state.actions` in the previous frame. For example, two controls can have the same System label. Use `scroll:400` to scroll down or `scroll:-400` to scroll up, `back` to leave a card, and `cancel` to click the dialog's Cancel button. A clickable label may initiate a blocked action. The driver rejects messages such as opening a URL, installing software or changing the system.
 
+### Smart Capture
+
+```sh
+cargo xtask gui-preview --screen settings --locale en --capture "Made by" --parent 1 --json
+cargo xtask gui-preview --screen settings --locale en --capture System --occurrence 2 --padding 3 --json
+```
+
+`--capture` selects an exact label after all steps. The driver tries to scroll an offscreen label into view.
+Use `--occurrence` to disambiguate matches in layout order, starting at 1. Use `--parent 1` for the
+enclosing widget or a higher level for a larger group. Padding is in logical pixels and defaults to 6.
+Read `capture.png` in the JSON response for the crop and `png` for its full frame. The crop's `pixels`
+are the source rectangle in physical pixels, in x, y, width, height order.
+
 ### Run a scenario
 
 ```sh
