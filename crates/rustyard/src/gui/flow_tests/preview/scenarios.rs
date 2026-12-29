@@ -108,7 +108,7 @@ impl Run {
             }
         }
         let label = app.t().language_choice(choice);
-        let button = self.geometry.locate(label, area)?;
+        let button = self.click_target(app, label)?;
         if choice == LanguageChoice::En {
             self.events(
                 app,

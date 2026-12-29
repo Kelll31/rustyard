@@ -54,7 +54,7 @@ Use `--list` for identifiers from the embedded catalog. `--locale` sets the simu
 
 Repeat `--step` to build a sequence. Use `click:LABEL` for a unique visible text or `at:X,Y` for a logical point from `state.actions` in the previous frame. For example, two controls can have the same System label. Use `scroll:400` to scroll down or `scroll:-400` to scroll up, `back` to leave a card, and `cancel` to click the dialog's Cancel button. A clickable label may initiate a blocked action. The driver rejects messages such as opening a URL, installing software or changing the system.
 
-In Settings, click the Language label to inspect the dropdown. A direct click on a hidden language name such as `click:English` opens the dropdown first. While the menu is open, clicks and captures by label target only its options.
+In Settings, click the Language label to inspect the dropdown. A direct click on a hidden language name such as `click:English` opens the dropdown first. While the menu is open, clicks and captures by label target only its options. The driver scrolls the requested option into view when the list is long.
 
 ### Smart Capture
 
