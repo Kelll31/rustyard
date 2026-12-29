@@ -99,11 +99,20 @@ fn receipt(id: &str, replaces: &[(&str, NameMode)]) -> Receipt {
 }
 
 fn escape(repeat: bool) -> iced::keyboard::Event {
+    use iced::keyboard::key::{Code, Named};
+    key_press(Named::Escape, Code::Escape, repeat)
+}
+
+fn key_press(
+    named: iced::keyboard::key::Named,
+    code: iced::keyboard::key::Code,
+    repeat: bool,
+) -> iced::keyboard::Event {
     use iced::keyboard::{Event, Key, Location, Modifiers, key};
     Event::KeyPressed {
-        key: Key::Named(key::Named::Escape),
-        modified_key: Key::Named(key::Named::Escape),
-        physical_key: key::Physical::Code(key::Code::Escape),
+        key: Key::Named(named),
+        modified_key: Key::Named(named),
+        physical_key: key::Physical::Code(code),
         location: Location::Standard,
         modifiers: Modifiers::empty(),
         text: None,

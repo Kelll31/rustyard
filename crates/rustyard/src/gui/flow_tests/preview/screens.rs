@@ -192,7 +192,19 @@ impl Run {
     fn interact(&mut self, app: &mut Rustyard, step: &str) -> Result<(), String> {
         let area = Rectangle::with_size(self.size);
         let point = match step.split_once(':') {
-            Some(("click", label)) => self.geometry.locate(label, area)?.center(),
+            Some(("click", label)) => {
+                if Screen::current(app) == Screen::Settings
+                    && app.language_menu.is_none()
+                    && LanguageChoice::ALL.into_iter().any(|choice| {
+                        choice != LanguageChoice::System
+                            && choice != app.config.language
+                            && app.t().language_choice(choice) == label
+                    })
+                {
+                    self.open_languages(app, &format!("{:02}-languages", self.frames.len()))?;
+                }
+                self.geometry.locate(label, area)?.center()
+            }
             Some(("at", xy)) => parse_point(xy, area)?,
             Some(("scroll", pixels)) => {
                 let y = pixels
