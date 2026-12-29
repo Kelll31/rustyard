@@ -23,6 +23,7 @@ mod sidebar;
 mod smooth;
 mod style;
 mod takeover;
+mod tool_picker;
 #[cfg(test)]
 mod visual;
 
@@ -134,6 +135,7 @@ enum Page {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Intent {
     Copy,
+    Pack,
     Replace,
     Update,
 }
@@ -142,7 +144,7 @@ enum Intent {
 enum Dialog {
     Install {
         plans: Vec<Plan>,
-        update: bool,
+        intent: Intent,
         add_path: bool,
         choices: Option<Choices>,
         blocked: Option<String>,
@@ -216,6 +218,9 @@ enum Message {
     FilterSearch(SearchFilters),
     ToggleCategories,
     Feature(Option<usize>),
+    ShowPack(usize),
+    PickTool(String, bool),
+    ReviewPack,
     More,
     Resized(f32),
     AutoUpdate(String, bool),
@@ -374,6 +379,7 @@ struct Rustyard {
     search_filters: SearchFilters,
     categories_open: bool,
     featured: usize,
+    pack: Option<tool_picker::Selection>,
 }
 
 struct StillOpen {
@@ -1088,6 +1094,7 @@ impl Rustyard {
             search_filters: SearchFilters::default(),
             categories_open: false,
             featured: 0,
+            pack: None,
         }
     }
 

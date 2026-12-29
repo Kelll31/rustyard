@@ -80,6 +80,12 @@ Every surface runs the same search code on your device, and CI checks that the w
 
 All three take `--json`. In `compare`, "–" means no claim yet, not that the app lacks the feature. A claim stays "not checked" until a person has opened its page and agreed, whoever drafted it, and the table says so.
 
+## Developer packs
+
+In Discover, open a pack for Terminal, Git, Python or web APIs. Deselect any tools you do not want and choose **Review selection**. Rustyard skips tools it already manages or has detected on your computer. It shows the installation plan before you confirm, even for verified downloads, and keeps your existing command names.
+
+The [pack list](../crates/rustyard/assets/developer-packs.json) contains registry IDs. Each app still uses the normal installation and verification rules.
+
 ## Installation methods
 
 | Source | What Rustyard does | Update | Uninstall |

@@ -151,6 +151,13 @@ impl Run {
             Message::More => "More",
             Message::ToggleFeatures => "ToggleFeatures",
             Message::Feature(_) => "Feature",
+            Message::ShowPack(_) => "ShowPack",
+            Message::PickTool(..) => "PickTool",
+            Message::ReviewPack => {
+                let ids = app.picked_tools();
+                let plans = ids.iter().map(|id| Ok(plan(id, Format::Zip))).collect();
+                return self.send(app, Message::PlansReady(ids, plans, Intent::Pack, None));
+            }
             Message::Need(_) => "Need",
             Message::ClearNeeds => "ClearNeeds",
             Message::IncludeUnknown(_) => "IncludeUnknown",

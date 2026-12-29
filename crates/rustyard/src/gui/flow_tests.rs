@@ -214,6 +214,95 @@ fn a_plain_direct_replacement_stays_one_click() {
 }
 
 #[test]
+fn pack_selection_rechecks_availability_before_review() {
+    let (_home, mut app) = opened("pack-selection");
+    let _ = app.update(Message::ShowPack(0));
+    assert_eq!(app.picked_tools(), ["ripgrep", "bat", "fd"]);
+    let _ = app.update(Message::PickTool("bat".into(), false));
+    let _ = app.update(Message::PickTool("uv".into(), true));
+    assert_eq!(app.picked_tools(), ["ripgrep", "fd"]);
+    app.receipts.push(receipt("ripgrep", &[]));
+    assert_eq!(app.picked_tools(), ["fd"]);
+    let _ = app.update(Message::Present(vec![present("fd")]));
+    assert!(app.picked_tools().is_empty());
+    let _ = app.update(Message::PickTool("bat".into(), true));
+    assert_eq!(app.picked_tools(), ["bat"]);
+    app.plans.insert("bat".into(), Err("unavailable".into()));
+    assert!(app.picked_tools().is_empty());
+    let _ = app.update(Message::ShowPack(0));
+    assert!(app.pack.is_none());
+    let _ = app.update(Message::ShowPack(usize::MAX));
+    assert!(app.picked_tools().is_empty());
+}
+
+#[test]
+fn pack_plans_always_require_review_and_preserve_existing_commands() {
+    let (_home, mut app) = opened("pack-review");
+    app.receipts.push(receipt("bat", &[]));
+    let _ = app.update(Message::PlansReady(
+        Vec::new(),
+        vec![Ok(plan("bat", Format::Zip)), Ok(plan("ripgrep", Format::Zip))],
+        Intent::Pack,
+        None,
+    ));
+    assert_eq!(asked(&app), Some("ripgrep"));
+    assert!(matches!(
+        app.dialog.as_ref(),
+        Some(Dialog::Install { plans, choices: None, intent: Intent::Pack, .. }) if plans.len() == 1
+    ));
+    assert_eq!(app.runs, 0);
+    let _ = app.update(Message::Cancel);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+}
+
+#[test]
+fn pack_review_remembers_a_copy_found_while_planning_until_the_next_scan() {
+    let (_home, mut app) = opened("pack-found");
+    let _ = app.update(Message::ShowPack(0));
+    let bat = app.index.app("bat").unwrap();
+    let adopt = install::adopt(bat, &present("bat"), &[]).unwrap();
+    assert_eq!(app.pack_status(bat), packs::Status::Available);
+    let _ = app.update(Message::PlansReady(
+        vec!["bat".into()],
+        vec![Ok(adopt)],
+        Intent::Pack,
+        None,
+    ));
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+    assert_eq!(app.pack_status(app.index.app("bat").unwrap()), packs::Status::Installed);
+    assert_eq!(app.picked_tools(), ["ripgrep", "fd"]);
+    let _ = app.update(Message::Present(Vec::new()));
+    assert_eq!(app.picked_tools(), ["ripgrep", "bat", "fd"]);
+}
+
+#[test]
+fn confirming_a_pack_skips_newly_discovered_installed_and_pulled_tools() {
+    let (_home, mut app) = opened("pack-confirm");
+    let ids = ["ripgrep", "bat", "fd"].map(str::to_string).to_vec();
+    let plans = ids.iter().map(|id| Ok(plan(id, Format::Zip))).collect();
+    let _ = app.update(Message::PlansReady(ids, plans, Intent::Pack, None));
+    assert!(matches!(&app.dialog, Some(Dialog::Install { plans, .. }) if plans.len() == 3));
+    let _ = app.update(Message::Present(vec![present("ripgrep")]));
+    app.receipts.push(receipt("bat", &[]));
+    Arc::make_mut(&mut app.index)
+        .blocked
+        .push(rustyard_core::policy::Block {
+            app: "fd".into(),
+            versions: vec!["1".into()],
+            sha256: Vec::new(),
+            reason: "pulled".into(),
+            date: "2026-01-01".into(),
+        });
+    let _ = app.update(Message::Confirm);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+    assert!(app.busy.is_empty());
+    assert_eq!(app.notice.as_ref().unwrap().0, app.t().pack_nothing_to_install());
+}
+
+#[test]
 fn a_question_waits_for_the_one_on_screen() {
     let (_home, mut app) = opened("two-questions");
     let two = ids(&app, 2);

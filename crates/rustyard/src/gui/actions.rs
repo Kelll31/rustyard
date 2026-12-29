@@ -244,6 +244,14 @@ impl Rustyard {
         self.busy.retain(|id, s| *s != "Preparing…" || !ids.contains(id));
     }
 
+    fn pack_plan_available(&self, plan: &Plan) -> bool {
+        self.index.block(&plan.id, Some(&plan.version), plan.sha256()).is_none()
+            && self
+                .index
+                .app(&plan.id)
+                .is_some_and(|app| self.pack_status(app) == packs::Status::Available)
+    }
+
     fn ask(&mut self, dialog: Dialog) -> Task<Message> {
         self.waiting.push_back(dialog);
         self.show_next()
@@ -448,6 +456,22 @@ impl Rustyard {
                 return to_top();
             }
             Message::Onboard(act) => return self.walk_update(act),
+            Message::ShowPack(index) => self.toggle_pack(index),
+            Message::PickTool(id, checked) => {
+                if let Some(selection) = &mut self.pack {
+                    if checked {
+                        selection.ids.insert(id);
+                    } else {
+                        selection.ids.remove(&id);
+                    }
+                }
+            }
+            Message::ReviewPack => {
+                let ids = self.picked_tools();
+                if !ids.is_empty() {
+                    return self.update(Message::Install(ids, Intent::Pack));
+                }
+            }
             Message::Sort(s) => {
                 self.sort = s;
                 self.shown = PAGE;
@@ -702,11 +726,22 @@ impl Rustyard {
                 let mut errors = Vec::new();
                 for p in plans {
                     match p {
+                        Ok(p) if intent == Intent::Pack && p.adopts() => {
+                            if self.config.use_package_managers && self.receipt(&p.id).is_none() {
+                                self.plans.insert(p.id.clone(), Ok(p));
+                            }
+                        }
                         Ok(p) => ok.push(p),
                         Err(e) => errors.push(e),
                     }
                 }
                 self.planned(&ids);
+                if intent == Intent::Pack {
+                    ok.retain(|p| self.pack_plan_available(p));
+                    if ok.is_empty() && errors.is_empty() {
+                        self.notify(self.t().pack_nothing_to_install(), false);
+                    }
+                }
                 if !errors.is_empty() {
                     self.notify(errors.join("\n"), true);
                 }
@@ -722,7 +757,9 @@ impl Rustyard {
                         })
                         .collect();
                     let replace = intent == Intent::Replace && rows.iter().any(takeover::Row::open);
-                    if let Some((add_path, takeovers)) = self.no_questions(&ok, &rows, replace, blocked.as_deref()) {
+                    if intent != Intent::Pack
+                        && let Some((add_path, takeovers)) = self.no_questions(&ok, &rows, replace, blocked.as_deref())
+                    {
                         return self.run_plans(ok, intent == Intent::Update, add_path, takeovers, false);
                     }
                     let mut choices = replace.then(|| Choices::new(rows));
@@ -731,7 +768,7 @@ impl Rustyard {
                     }
                     return self.ask(Dialog::Install {
                         plans: ok,
-                        update: intent == Intent::Update,
+                        intent,
                         add_path: !pathenv::bin_on_path(&self.paths),
                         choices,
                         blocked,
@@ -749,14 +786,21 @@ impl Rustyard {
             }
             Message::Confirm => match self.dialog.take() {
                 Some(Dialog::Install {
-                    plans,
-                    update,
+                    mut plans,
+                    intent,
                     add_path,
                     choices,
                     ..
                 }) => {
+                    if intent == Intent::Pack {
+                        plans.retain(|p| self.pack_plan_available(p));
+                        if plans.is_empty() {
+                            self.notify(self.t().pack_nothing_to_install(), false);
+                            return self.show_next();
+                        }
+                    }
                     let takeovers = choices.map(|c| c.takeovers()).unwrap_or_default();
-                    return self.run_plans(plans, update, add_path, takeovers, true);
+                    return self.run_plans(plans, intent == Intent::Update, add_path, takeovers, true);
                 }
                 Some(Dialog::Replace { choices, .. }) => {
                     let Some((id, names, mode)) = choices.takeovers().into_iter().next() else {

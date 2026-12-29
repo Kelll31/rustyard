@@ -399,7 +399,7 @@ pub(super) fn seed(id: &str) -> u32 {
         .fold(2_166_136_261u32, |h, b| (h ^ u32::from(b)).wrapping_mul(16_777_619))
 }
 
-fn filter_button<'a>(
+pub(super) fn filter_button<'a>(
     t: I18n,
     label: impl text::IntoFragment<'a>,
     active: bool,
@@ -1090,6 +1090,7 @@ impl Rustyard {
                 .spacing(14)
                 .into(),
         });
+        col = col.push(self.developer_packs());
         let (cols, _) = self.columns();
         let cards: Vec<Element<'_, Message>> = self
             .popular()

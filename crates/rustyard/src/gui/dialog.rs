@@ -215,7 +215,7 @@ impl Rustyard {
         match d {
             Dialog::Install {
                 plans,
-                update,
+                intent,
                 add_path,
                 choices,
                 blocked,
@@ -223,8 +223,8 @@ impl Rustyard {
                 let replacing = choices.as_ref().is_some_and(|c| !c.all_alongside());
                 let adopting = plans.iter().all(Plan::adopts);
                 let taking = choices.as_ref().map_or(0, |c| c.takeovers().len());
-                let verb = match (update, replacing) {
-                    (true, _) => t.common_update(),
+                let verb = match (intent, replacing) {
+                    (Intent::Update, _) => t.common_update(),
                     _ if replacing && taking < plans.len() => t.common_install(),
                     (_, true) => t.common_replace(),
                     _ if adopting => t.common_manage_with_rustyard(),
