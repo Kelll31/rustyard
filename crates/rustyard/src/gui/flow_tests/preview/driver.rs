@@ -14,7 +14,7 @@ fn state(app: &Rustyard, screen: &str) -> Value {
             Some(Dialog::Install { plans, .. }) => plans.len(),
             _ => 0,
         },
-        "apps" => app.installed_shown().len(),
+        "apps" | "path-conflicts" => app.installed_shown().len(),
         "oxidize" => app.visible_programs().count(),
         "port" => 0,
         "browse" => app.browsed().0.len(),

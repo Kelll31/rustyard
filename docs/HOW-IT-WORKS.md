@@ -253,7 +253,7 @@ The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `cr
 
 Set `RUSTYARD_HOME` to keep everything in one directory (portable mode). `rustyard path --add`, or **Add to PATH** in Settings, adds the bin directory to your PATH when it is not there yet; Rustyard never edits PATH without being asked.
 
-If another program runs when you type a managed command, try `rustyard path --conflicts`. It shows the first executable Rustyard finds on PATH alongside the managed one. It does not run either program. If Rustyard cannot tell whether the paths refer to the same file, it stops with an error. Shell aliases, functions and cached paths can change what your shell runs.
+If another program runs when you type a managed command, open **My apps** and choose **Check PATH** below the app list, or run `rustyard path --conflicts`. The check shows the first executable Rustyard finds on PATH alongside the managed one. It does not run either program. If Rustyard cannot tell whether the paths refer to the same file, it stops with an error. Shell aliases, functions and cached paths can change what your shell runs. If you change PATH outside Rustyard, reopen Rustyard to pick up the new environment.
 
 ## Known limitations
 

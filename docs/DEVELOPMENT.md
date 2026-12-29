@@ -46,6 +46,7 @@ cargo xtask gui-preview --screen card --app bat --step scroll:400 --locale zh-CN
 cargo xtask gui-preview --screen settings --locale en --step click:Language --json
 cargo xtask gui-preview --screen settings --locale ja --step click:English --json
 cargo xtask gui-preview --screen batch --step cancel --json
+cargo xtask gui-preview --screen path-conflicts --size 860x560 --doctor --json
 ```
 
 For agents, `--json` reserves stdout for a single JSON object. The initial frame and each step have their own PNG and metadata file. Read `png` and `metadata` for the final frame, `frames` for the sequence and `events` for the trace. On failure the command exits nonzero and returns `ok: false`, an error and paths to the last frame when available.

@@ -14,7 +14,7 @@ fn same_dir(a: &Path, b: &Path) -> bool {
     if cfg!(windows) { norm(a) == norm(b) } else { a == b }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ShadowedCommand {
     pub command: String,
     pub first: PathBuf,

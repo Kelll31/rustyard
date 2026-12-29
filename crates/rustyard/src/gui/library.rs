@@ -5,6 +5,14 @@ const UPDATE_SLOT: f32 = 76.0;
 const AUTO_UPDATE_SLOT: f32 = 112.0;
 const STAR_SLOT: f32 = 76.0;
 
+pub(super) type PathReport = Result<Vec<pathenv::ShadowedCommand>, String>;
+
+pub(super) enum PathCheck {
+    Idle,
+    Checking(Instant),
+    Done(PathReport),
+}
+
 fn slot<'a>(width: f32, content: Option<Element<'a, Message>>) -> Element<'a, Message> {
     match content {
         Some(c) => container(c).width(width).align_x(Alignment::End).into(),
@@ -486,23 +494,78 @@ impl Rustyard {
             col = col.push(list(list_rows, [12, 8]));
         }
         col = col.push(unmanaged);
-        if !pathenv::bin_on_path(&self.paths) && self.receipts.iter().any(|r| !r.executables.is_empty()) {
-            col = col.push(
+        if self.receipts.iter().any(|r| {
+            matches!(r.method, Method::Managed { .. }) && r.executables.iter().any(|exe| exe.parent() == Some(&self.paths.bin))
+        }) {
+            col = col.push(self.path_section());
+        }
+        col.into()
+    }
+
+    fn path_section(&self) -> Element<'_, Message> {
+        let t = self.t();
+        let dir = self.paths.bin.display();
+        let note = |s| muted(t, s).size(13).width(FILL).wrapping(text::Wrapping::WordOrGlyph);
+        if matches!(self.path_check, PathCheck::Idle) && !pathenv::bin_on_path(&self.paths) {
+            return column![
                 row![
-                    muted(t, t.library_path_missing(self.paths.bin.display()))
-                        .size(13)
-                        .width(FILL),
+                    note(t.library_path_missing(dir)),
                     small(t, t.common_add_to_path(), style::secondary).on_press(Message::AddPath)
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center),
-            );
-            if let Some(s) = &self.path_status {
-                col = col.push(muted(t, s.clone()).size(12.5));
-            }
-        } else if self.receipts.iter().any(|r| !r.executables.is_empty()) {
-            col = col.push(faint(t, t.library_path_present(self.paths.bin.display())).size(12.5));
+                self.path_status.as_ref().map(|s| muted(t, s.as_str()).size(12.5))
+            ]
+            .spacing(8)
+            .into();
         }
-        col.into()
+        let label = match self.path_check {
+            PathCheck::Idle => t.library_check_path(),
+            PathCheck::Checking(_) => t.library_checking(),
+            PathCheck::Done(_) => t.library_check_again(),
+        };
+        let mut section = column![
+            row![
+                note(t.library_path_present(dir)),
+                small(t, label, style::secondary)
+                    .on_press_maybe((!matches!(self.path_check, PathCheck::Checking(_))).then_some(Message::CheckPath))
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center)
+        ]
+        .spacing(10);
+        if let PathCheck::Done(report) = &self.path_check {
+            match report {
+                Err(error) => {
+                    return section
+                        .push(
+                            dialog::warn(t, t.library_path_error(error))
+                                .size(13)
+                                .wrapping(text::Wrapping::WordOrGlyph),
+                        )
+                        .into();
+                }
+                Ok(rows) if rows.is_empty() => section = section.push(t.text(t.library_path_clear()).size(13.5)),
+                Ok(rows) => {
+                    let conflicts = rows
+                        .iter()
+                        .map(|r| {
+                            column![
+                                dialog::warn(t, t.library_path_conflict(&r.command))
+                                    .size(14)
+                                    .wrapping(text::Wrapping::WordOrGlyph),
+                                note(t.library_path_first(r.first.display())),
+                                note(t.library_path_managed(r.managed.display()))
+                            ]
+                            .spacing(4)
+                            .into()
+                        })
+                        .collect();
+                    section = section.push(list(conflicts, [12, 14]));
+                }
+            }
+            section = section.push(faint(t, t.library_path_shell()).size(12.5));
+        }
+        section.into()
     }
 }

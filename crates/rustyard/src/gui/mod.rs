@@ -295,6 +295,8 @@ enum Message {
     StartMenuDone(Result<Own, String>),
     AddPath,
     PathAdded(Result<String, String>),
+    CheckPath,
+    PathChecked(Instant, library::PathReport),
     SystemTheme(Mode),
     Dismiss,
     Nothing,
@@ -345,6 +347,7 @@ struct Rustyard {
     present: Vec<oxidize::Present>,
     picked: BTreeSet<String>,
     path_status: Option<String>,
+    path_check: library::PathCheck,
     start_menu: Option<Own>,
     own_update: OwnUpdate,
     own_run: Option<own::OwnRun>,
@@ -1066,6 +1069,7 @@ impl Rustyard {
             present: Vec::new(),
             picked: BTreeSet::new(),
             path_status: None,
+            path_check: library::PathCheck::Idle,
             icons: HashMap::new(),
             icon_loads: 0,
             pending: Vec::new(),
@@ -1237,6 +1241,7 @@ impl Rustyard {
     }
 
     fn refresh_updates(&mut self) {
+        self.path_check = library::PathCheck::Idle;
         self.pending = install::updates(&self.index, &self.receipts);
     }
 

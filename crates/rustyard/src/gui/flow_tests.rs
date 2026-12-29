@@ -287,6 +287,64 @@ fn my_apps_view(app: &Rustyard) -> (usize, BTreeSet<String>) {
     (frame["inputs"].as_array().unwrap().len(), labels.collect())
 }
 
+#[test]
+fn path_check_reports_both_copies_and_can_be_repeated() {
+    let (_home, mut app) = opened("path-copies");
+    let t = app.t();
+    let mut rg = receipt("ripgrep", &[]);
+    let managed = app.paths.bin.join("rg");
+    let first = app.paths.data.join("other").join("rg");
+    rg.executables.push(managed.clone());
+    app.receipts.push(rg);
+    let at = Instant::now();
+    app.path_check = library::PathCheck::Checking(at);
+    let _ = app.update(Message::PathChecked(
+        at,
+        Ok(vec![pathenv::ShadowedCommand {
+            command: "rg".into(),
+            first: first.clone(),
+            managed: managed.clone(),
+        }]),
+    ));
+    let (_, labels) = my_apps_view(&app);
+    assert!(labels.contains(&t.library_path_first(first.display())));
+    assert!(labels.contains(&t.library_path_managed(managed.display())));
+    assert!(labels.contains(t.library_check_again()));
+    assert!(labels.contains(t.library_path_shell()));
+    assert!(!labels.contains(t.library_path_clear()));
+
+    let _ = app.update(Message::CheckPath);
+    let library::PathCheck::Checking(again) = app.path_check else {
+        panic!()
+    };
+    let _ = app.update(Message::PathChecked(again, Ok(vec![])));
+    let (_, labels) = my_apps_view(&app);
+    assert!(labels.contains(t.library_path_clear()));
+    assert!(!labels.contains(&t.library_path_first(first.display())));
+}
+
+#[test]
+fn an_incomplete_or_outdated_path_check_never_says_the_commands_are_clear() {
+    let (_home, mut app) = opened("path-error");
+    let mut rg = receipt("ripgrep", &[]);
+    rg.executables.push(app.paths.bin.join("rg"));
+    app.receipts.push(rg);
+    let t = app.t();
+    let at = Instant::now();
+    app.path_check = library::PathCheck::Checking(at);
+    let _ = app.update(Message::PathChecked(at, Err("unreadable receipt".into())));
+    let (_, labels) = my_apps_view(&app);
+    assert!(labels.contains(&t.library_path_error("unreadable receipt")));
+    assert!(!labels.contains(t.library_path_clear()));
+    let _ = app.update(Message::CheckPath);
+    let library::PathCheck::Checking(started) = app.path_check else {
+        panic!()
+    };
+    app.refresh_updates();
+    let _ = app.update(Message::PathChecked(started, Ok(vec![])));
+    assert!(matches!(app.path_check, library::PathCheck::Idle));
+}
+
 fn present(id: &str) -> oxidize::Present {
     oxidize::Present {
         id: id.into(),

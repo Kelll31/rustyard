@@ -9,6 +9,7 @@ pub(super) enum Screen {
     Card,
     Settings,
     Apps,
+    PathConflicts,
     Updates,
     Oxidize,
     Port,
@@ -29,6 +30,7 @@ impl Screen {
             Self::Card => "card",
             Self::Settings => "settings",
             Self::Apps => "apps",
+            Self::PathConflicts => "path-conflicts",
             Self::Updates => "updates",
             Self::Oxidize => "oxidize",
             Self::Port => "port",
@@ -55,6 +57,9 @@ impl Screen {
             Page::Discover if app.found(1).0 == 0 => Self::Empty,
             Page::Discover => Self::Search,
             Page::Browse | Page::Language => Self::Browse,
+            Page::Apps if matches!(app.path_check, library::PathCheck::Done(Ok(ref rows)) if !rows.is_empty()) => {
+                Self::PathConflicts
+            }
             Page::Apps if app.pending.is_empty() => Self::Apps,
             Page::Apps => Self::Updates,
             Page::Settings => Self::Settings,
@@ -106,6 +111,18 @@ impl Run {
                     return Err(format!("unknown app {id:?}, use --list to find a bundled ID"));
                 }
                 self.send(app, Message::Open(id.into()))?;
+            }
+            Screen::PathConflicts => {
+                self.send(app, Message::Nav(Page::Apps))?;
+                let mut rg = receipt("ripgrep", &[]);
+                let managed = app.paths.bin.join("rg");
+                rg.executables.push(managed.clone());
+                app.receipts = vec![rg];
+                app.path_check = library::PathCheck::Done(Ok(vec![pathenv::ShadowedCommand {
+                    command: "rg".into(),
+                    first: "/fixtures/other/bin/rg".into(),
+                    managed,
+                }]));
             }
             Screen::Apps | Screen::Updates => {
                 self.send(app, Message::Nav(Page::Apps))?;
