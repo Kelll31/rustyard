@@ -274,10 +274,10 @@ impl Rustyard {
             }
         } else if let Some(walk) = &self.walk {
             Message::Onboard(walk.way_out())
-        } else if self.features_open {
-            Message::ToggleFeatures
         } else if self.detail.is_some() {
             Message::Back
+        } else if self.features_open {
+            Message::ToggleFeatures
         } else {
             return Task::none();
         };
