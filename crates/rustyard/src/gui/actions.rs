@@ -514,14 +514,18 @@ impl Rustyard {
                 }
             }
             Message::PauseAutoUpdates(pause) => {
-                self.config.auto_update_paused_until = pause.then(|| rustyard_core::policy::now_secs() + 60 * 60);
+                self.pause_left = pause.then_some(Duration::from_secs(60 * 60));
+                self.config.auto_update_paused_until = self
+                    .pause_left
+                    .map(|left| rustyard_core::policy::now_secs() + left.as_secs());
                 self.save_config();
                 if !pause {
                     return self.resume_auto_updates();
                 }
             }
             Message::AutoUpdateTimer => {
-                if self.config.auto_update_paused_until.is_some() && self.config.auto_update_pause_left().is_none() {
+                self.pause_left = self.config.auto_update_pause_left();
+                if self.config.auto_update_paused_until.is_some() && self.pause_left.is_none() {
                     self.config.auto_update_paused_until = None;
                     return self.resume_auto_updates();
                 }

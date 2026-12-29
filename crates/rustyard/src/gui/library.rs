@@ -57,7 +57,7 @@ fn notice<'a>(
 impl Rustyard {
     pub(super) fn auto_update_control(&self) -> (String, &'static str, Message) {
         let t = self.t();
-        match self.config.auto_update_pause_left() {
+        match self.pause_left {
             Some(left) => (
                 t.settings_updates_paused(own::clock(left)),
                 t.settings_resume_updates(),
@@ -297,7 +297,7 @@ impl Rustyard {
             .map(|u| u.id.clone())
             .collect();
         let mut col = column![top, self.own_update_row()].spacing(22);
-        if !self.config.auto_update.is_empty() || self.config.auto_update_pause_left().is_some() {
+        if !self.config.auto_update.is_empty() || self.pause_left.is_some() {
             let (title, label, action) = self.auto_update_control();
             col = col.push(notice(t, title, None, Some((label.into(), Some(action))), None));
         }

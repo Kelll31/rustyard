@@ -561,6 +561,18 @@ fn resuming_does_not_run_a_plan_for_an_app_turned_off_during_the_pause() {
 }
 
 #[test]
+fn the_pause_label_stays_stable_between_timer_ticks() {
+    let (_home, mut app) = opened("pause-label");
+    let _ = app.update(Message::PauseAutoUpdates(true));
+    let paused = app.t().settings_updates_paused(own::clock(Duration::from_secs(3600)));
+    assert_eq!(app.auto_update_control().0, paused);
+    app.config.auto_update_paused_until = Some(rustyard_core::policy::now_secs());
+    assert_eq!(app.auto_update_control().0, paused);
+    let _ = app.update(Message::AutoUpdateTimer);
+    assert_eq!(app.auto_update_control().0, app.t().settings_auto_updates());
+}
+
+#[test]
 fn once_the_pause_expires_an_unchanged_registry_can_start_updates_again() {
     let (_home, mut app) = opened("pause-expires");
     let id = ids(&app, 1).remove(0);
