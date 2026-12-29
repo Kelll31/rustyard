@@ -55,6 +55,22 @@ fn notice<'a>(
 }
 
 impl Rustyard {
+    pub(super) fn auto_update_control(&self) -> (String, &'static str, Message) {
+        let t = self.t();
+        match self.config.auto_update_pause_left() {
+            Some(left) => (
+                t.settings_updates_paused(own::clock(left)),
+                t.settings_resume_updates(),
+                Message::PauseAutoUpdates(false),
+            ),
+            None => (
+                t.settings_auto_updates().into(),
+                t.settings_pause_updates(),
+                Message::PauseAutoUpdates(true),
+            ),
+        }
+    }
+
     pub(super) fn own_update_row(&self) -> Option<Element<'_, Message>> {
         let head = self.own_update_head()?;
         let t = self.t();
@@ -281,6 +297,10 @@ impl Rustyard {
             .map(|u| u.id.clone())
             .collect();
         let mut col = column![top, self.own_update_row()].spacing(22);
+        if !self.config.auto_update.is_empty() || self.config.auto_update_pause_left().is_some() {
+            let (title, label, action) = self.auto_update_control();
+            col = col.push(notice(t, title, None, Some((label.into(), Some(action))), None));
+        }
         if !waiting.is_empty() {
             let names: Vec<String> = self
                 .updates()

@@ -140,15 +140,11 @@ impl Rustyard {
             setting(t.settings_install_location().into(), path_notes, Some(path_control)),
         ];
         installation.extend(start_menu);
-        let auto_update: Element<'static, Message> = match self.own_managed() {
-            Some(m) => setting(
-                t.settings_updates().into(),
-                vec![muted(t, t.managed_sentence(m)).size(12)],
-                None,
-            ),
-            None => setting(
-                t.settings_auto_update_own().into(),
-                vec![muted(t, t.settings_auto_update_own_desc()).size(12)],
+        let (pause_title, pause_label, pause_action) = self.auto_update_control();
+        let (own_note, own_control) = match self.own_managed() {
+            Some(m) => (t.managed_sentence(m), None),
+            None => (
+                t.settings_auto_update_own_desc().to_string(),
                 Some(
                     checkbox(self.config.auto_update.contains(self_update::ID))
                         .on_toggle(|on| Message::AutoUpdate(self_update::ID.into(), on))
@@ -216,9 +212,28 @@ impl Rustyard {
                 ),
             )]),
             Space::new().height(4),
+            caps(t, t.settings_updates()),
+            group(vec![
+                setting(
+                    pause_title,
+                    vec![muted(t, t.settings_pause_updates_desc()).size(12)],
+                    Some(
+                        button(t.text(pause_label).size(13))
+                            .padding([6, 14])
+                            .style(style::secondary)
+                            .on_press(pause_action)
+                            .into(),
+                    ),
+                ),
+                setting(
+                    t.settings_auto_update_own().into(),
+                    vec![muted(t, own_note).size(12)],
+                    own_control,
+                ),
+            ]),
+            Space::new().height(4),
             caps(t, t.settings_about()),
             group(vec![
-                auto_update,
                 setting(
                     t.settings_made_app().into(),
                     vec![muted(t, t.settings_made_app_desc()).size(12)],

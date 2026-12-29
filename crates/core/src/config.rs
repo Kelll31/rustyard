@@ -161,6 +161,8 @@ pub struct Config {
     /// Off for every application unless the user turns it on.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub auto_update: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_update_paused_until: Option<u64>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub start_menu_answered: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -248,6 +250,7 @@ impl Default for Config {
             use_package_managers: true,
             install_with: None,
             auto_update: BTreeSet::new(),
+            auto_update_paused_until: None,
             start_menu_answered: false,
             star_asked: false,
             oxidize_seen: false,
@@ -258,6 +261,11 @@ impl Default for Config {
 }
 
 impl Config {
+    pub fn auto_update_pause_left(&self) -> Option<std::time::Duration> {
+        let seconds = self.auto_update_paused_until?.checked_sub(crate::policy::now_secs())?;
+        (seconds > 0).then_some(std::time::Duration::from_secs(seconds))
+    }
+
     pub fn load(paths: &Paths) -> Config {
         Config::load_noting(paths).0
     }

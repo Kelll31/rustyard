@@ -141,6 +141,7 @@ impl Run {
             Message::Tick(_) if source == "fixture" => "Tick",
             Message::Nav(_) => "Nav",
             Message::SetTheme(_) => "SetTheme",
+            Message::PauseAutoUpdates(_) if app.config.auto_update.is_empty() => "PauseAutoUpdates",
             Message::Back => "Back",
             Message::ToggleTech => "ToggleTech",
             Message::ToggleCategories => "ToggleCategories",

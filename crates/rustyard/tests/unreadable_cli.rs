@@ -346,6 +346,47 @@ fn an_update_with_good_receipts_moves_the_old_names_without_a_warning() {
 }
 
 #[test]
+fn pausing_scheduled_updates_leaves_manual_updates_available() {
+    let home = Home::new("pause-auto", "cargo");
+    home.takeover("cargo");
+    let mut index: Value = serde_json::from_str(&registry_with_a_cargo_package()).unwrap();
+    index["blocked"] = json!([{
+        "app": "eza", "versions": ["0.1.0"], "date": "2026-12-29", "reason": "Withdrawn test release."
+    }]);
+    std::fs::create_dir_all(home.0.join("cache")).unwrap();
+    home.write("cache/index.json", &index.to_string());
+    let set_pause = |until| {
+        home.write(
+            "config.toml",
+            &format!("{OFFLINE}auto_update = [\"eza\"]\nauto_update_paused_until = {until}\n"),
+        );
+    };
+    let later = rustyard_core::policy::now_secs() + 3600;
+    set_pause(later);
+    let paused = home.run(&["update", "--auto"]);
+    assert!(paused.status.success(), "{}", said(&paused));
+    assert!(
+        stdout(&paused).contains("Automatic updates are paused"),
+        "{}",
+        said(&paused)
+    );
+    assert!(!stdout(&paused).contains("needs your approval"));
+    assert!(stderr(&paused).contains("Withdrawn test release."), "{}", said(&paused));
+    assert!(home.calls().is_empty());
+
+    home.remove("cache/index.json");
+    set_pause(0);
+    let expired = home.run(&["update", "--auto"]);
+    assert!(expired.status.success(), "{}", said(&expired));
+    assert!(stdout(&expired).contains("needs your approval"), "{}", said(&expired));
+
+    set_pause(later);
+    let manual = home.run(&["update", "eza", "--yes"]);
+    assert!(manual.status.success(), "{}", said(&manual));
+    home.assert_updated();
+}
+
+#[test]
 fn an_unattended_update_leaves_a_package_managers_app_to_the_user() {
     let home = Home::new("update-auto", "cargo");
     home.takeover("cargo");

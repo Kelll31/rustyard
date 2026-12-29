@@ -499,6 +499,92 @@ fn the_walkthrough_can_be_left_while_apps_install() {
 }
 
 #[test]
+fn pausing_auto_updates_for_an_hour_survives_restart_and_can_be_undone() {
+    let (_home, mut app) = opened("pause-auto");
+    let id = ids(&app, 1).remove(0);
+    app.config.registry_url = "http://offline.invalid/index.json".into();
+    app.managed = None;
+    app.exe = Some(app.paths.data.join("rustyard"));
+    Arc::make_mut(&mut app.index).rustyard = Some(self_update::Release {
+        version: "v999.0.0".into(),
+        assets: Vec::new(),
+    });
+    app.config.auto_update.insert(self_update::ID.into());
+    let start = rustyard_core::policy::now_secs();
+    let _ = app.update(Message::PauseAutoUpdates(true));
+    let until = app.config.auto_update_paused_until.unwrap();
+    assert!((start + 3600..=rustyard_core::policy::now_secs() + 3600).contains(&until));
+    assert_eq!(app.update(Message::AutoUpdate(id.clone(), true)).units(), 0);
+    assert!(app.own_release().is_some());
+    assert_eq!(app.own_update, OwnUpdate::Idle);
+
+    let mut restarted = Rustyard::boot_in(app.paths.clone()).0;
+    assert_eq!(restarted.config.auto_update_paused_until, Some(until));
+    assert_eq!(restarted.update(Message::AutoUpdateTimer).units(), 0);
+    assert!(restarted.config.auto_update_pause_left().is_some());
+    restarted.syncing = true;
+    restarted.auto_updated = true;
+    let _ = restarted.update(Message::PauseAutoUpdates(false));
+    assert!(!restarted.auto_updated);
+    let saved = Config::load(&app.paths);
+    assert_eq!(saved.auto_update_paused_until, None);
+    assert_eq!(saved.auto_update, BTreeSet::from([self_update::ID.into(), id]));
+}
+
+#[test]
+fn pausing_skips_automatic_plans_but_keeps_manual_and_running_updates() {
+    let (_home, mut app) = opened("pause-planning");
+    let id = ids(&app, 1).remove(0);
+    app.config.auto_update.insert(id.clone());
+    app.busy.insert(id.clone(), "Preparing…");
+    app.busy.insert("other".into(), "Updating…");
+    let _ = app.update(Message::PauseAutoUpdates(true));
+    let task = app.update(Message::AutoPlans(vec![id.clone()], vec![Ok(plan(&id, Format::Zip))]));
+    assert_eq!(task.units(), 0);
+    assert!(!app.busy.contains_key(&id));
+    assert_eq!(app.busy["other"], "Updating…");
+    assert_eq!(app.update(Message::Install(vec![id], Intent::Update)).units(), 1);
+}
+
+#[test]
+fn resuming_does_not_run_a_plan_for_an_app_turned_off_during_the_pause() {
+    let (_home, mut app) = opened("pause-choice");
+    let id = ids(&app, 1).remove(0);
+    app.config.auto_update.insert(id.clone());
+    app.busy.insert(id.clone(), "Preparing…");
+    let _ = app.update(Message::PauseAutoUpdates(true));
+    let _ = app.update(Message::AutoUpdate(id.clone(), false));
+    let _ = app.update(Message::PauseAutoUpdates(false));
+    let task = app.update(Message::AutoPlans(vec![id.clone()], vec![Ok(plan(&id, Format::Zip))]));
+    assert_eq!(task.units(), 0);
+    assert!(!app.busy.contains_key(&id));
+}
+
+#[test]
+fn once_the_pause_expires_an_unchanged_registry_can_start_updates_again() {
+    let (_home, mut app) = opened("pause-expires");
+    let id = ids(&app, 1).remove(0);
+    app.config.registry_url = "http://offline.invalid/index.json".into();
+    app.config.auto_update.insert(id.clone());
+    app.pending.push(install::Update {
+        id: id.clone(),
+        name: id.clone(),
+        installed: "1".into(),
+        latest: "2".into(),
+    });
+    let _ = app.update(Message::PauseAutoUpdates(true));
+    let _ = app.update(Message::Synced(Ok(None)));
+    assert!(!app.busy.contains_key(&id));
+    app.config.auto_update_paused_until = Some(rustyard_core::policy::now_secs());
+    assert_eq!(app.update(Message::AutoUpdateTimer).units(), 1);
+    assert!(app.syncing);
+    assert_eq!(app.config.auto_update_paused_until, None);
+    assert_eq!(app.update(Message::AutoUpdateTimer).units(), 0);
+    let _ = app.update(Message::Synced(Ok(None)));
+    assert_eq!(app.busy[&id], "Preparing…");
+}
+
+#[test]
 fn plans_ready_leave_other_apps_marked_as_preparing() {
     let (_home, mut app) = opened("preparing");
     app.busy.insert("bat".into(), "Preparing…");

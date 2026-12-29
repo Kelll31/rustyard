@@ -225,12 +225,23 @@ impl Rustyard {
     }
 
     pub(super) fn auto_update_all(&mut self) -> Task<Message> {
+        if self.config.auto_update_pause_left().is_some() {
+            return Task::none();
+        }
         let own = if self.config.auto_update.contains(self_update::ID) && self.own_managed().is_none() {
             self.update_self()
         } else {
             Task::none()
         };
         Task::batch([own, self.auto_update()])
+    }
+
+    fn resume_auto_updates(&mut self) -> Task<Message> {
+        if self.config.auto_update.is_empty() {
+            return Task::none();
+        }
+        self.auto_updated = false;
+        self.sync()
     }
 
     pub(super) fn save_config(&mut self) {
@@ -502,12 +513,29 @@ impl Rustyard {
                     return self.auto_update_all();
                 }
             }
+            Message::PauseAutoUpdates(pause) => {
+                self.config.auto_update_paused_until = pause.then(|| rustyard_core::policy::now_secs() + 60 * 60);
+                self.save_config();
+                if !pause {
+                    return self.resume_auto_updates();
+                }
+            }
+            Message::AutoUpdateTimer => {
+                if self.config.auto_update_paused_until.is_some() && self.config.auto_update_pause_left().is_none() {
+                    self.config.auto_update_paused_until = None;
+                    return self.resume_auto_updates();
+                }
+            }
             Message::AutoPlans(ids, plans) => {
                 self.planned(&ids);
+                if self.config.auto_update_pause_left().is_some() {
+                    return Task::none();
+                }
                 let mut errors = Vec::new();
                 let (ready, held): (Vec<Plan>, Vec<Plan>) = plans
                     .into_iter()
                     .filter_map(|p| p.map_err(|e| errors.push(e)).ok())
+                    .filter(|p| self.config.auto_update.contains(&p.id))
                     .partition(install::unattended);
                 let t = self.t();
                 let mut parts = Vec::new();

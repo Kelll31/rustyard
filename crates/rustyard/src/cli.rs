@@ -1195,6 +1195,13 @@ pub fn run(cmd: Command) -> Result<()> {
         }
         Command::Update { auto: true, .. } => {
             ctx.sync();
+            if let Some(left) = ctx.config.auto_update_pause_left() {
+                say!(
+                    "Automatic updates are paused for another {} min.",
+                    left.as_secs().div_ceil(60)
+                );
+                return Ok(());
+            }
             let installed = receipts::load_all(&ctx.paths);
             let mut failed = Failed::default();
             let mut ready = Vec::new();

@@ -218,6 +218,8 @@ enum Message {
     More,
     Resized(f32),
     AutoUpdate(String, bool),
+    PauseAutoUpdates(bool),
+    AutoUpdateTimer,
     AutoPlans(Vec<String>, Vec<Result<Plan, String>>),
     Nav(Page),
     Query(String),
@@ -452,6 +454,10 @@ fn ambient_ticks() -> impl iced::futures::Stream<Item = Message> {
 
 fn feature_ticks() -> impl iced::futures::Stream<Item = Message> {
     pulses(FEATURE_TIME, || Message::Feature(None))
+}
+
+fn auto_update_ticks() -> impl iced::futures::Stream<Item = Message> {
+    pulses(Duration::from_secs(1), || Message::AutoUpdateTimer)
 }
 
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
@@ -957,7 +963,10 @@ impl Rustyard {
     }
 
     fn boot_with_locale(paths: Paths, system_locale: Locale) -> (Self, Task<Message>) {
-        let (config, notice) = Config::load_noting(&paths);
+        let (mut config, notice) = Config::load_noting(&paths);
+        if config.auto_update_pause_left().is_none() {
+            config.auto_update_paused_until = None;
+        }
         let host = Host::detect().unwrap_or_else(|| {
             let platform = rustyard_core::platform::Platform {
                 os: Os::Linux,
@@ -1105,6 +1114,11 @@ impl Rustyard {
                 iced::keyboard::listen().filter_map(shortcut)
             },
             iced::event::listen_with(mouse_shortcut),
+            if self.config.auto_update_paused_until.is_some() {
+                iced::Subscription::run(auto_update_ticks)
+            } else {
+                iced::Subscription::none()
+            },
             if moving {
                 iced::window::frames().map(Message::Tick)
             } else if ambient {
