@@ -296,7 +296,7 @@ enum Message {
     AddPath,
     PathAdded(Result<String, String>),
     CheckPath,
-    PathChecked(Instant, library::PathReport),
+    PathChecked(Instant, library::PathResult),
     SystemTheme(Mode),
     Dismiss,
     Nothing,

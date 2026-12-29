@@ -379,6 +379,7 @@ library_path_conflict = "{command} · 其他副本优先"
 library_path_first = "PATH 中首先找到的文件：{path}"
 library_path_managed = "Rustyard 管理的文件：{path}"
 library_path_clear = "在 PATH 中未发现受管命令冲突。"
+library_path_empty = "PATH 中没有可供检查的受管命令。"
 library_path_shell = "Shell 别名、函数和缓存的路径可能会影响实际运行的程序。"
 library_path_error = "无法完成 PATH 检查。{error}"
 

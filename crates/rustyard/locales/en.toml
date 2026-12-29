@@ -379,6 +379,7 @@ library_path_conflict = "{command} · Another copy comes first"
 library_path_first = "First on PATH: {path}"
 library_path_managed = "Managed by Rustyard: {path}"
 library_path_clear = "No conflicts found for managed commands on PATH."
+library_path_empty = "No managed commands on PATH were available to check."
 library_path_shell = "Shell aliases, functions and cached paths can change which program runs."
 library_path_error = "Could not finish checking PATH. {error}"
 

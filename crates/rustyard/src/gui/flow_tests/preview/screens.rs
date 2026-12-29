@@ -57,7 +57,7 @@ impl Screen {
             Page::Discover if app.found(1).0 == 0 => Self::Empty,
             Page::Discover => Self::Search,
             Page::Browse | Page::Language => Self::Browse,
-            Page::Apps if matches!(app.path_check, library::PathCheck::Done(Ok(ref rows)) if !rows.is_empty()) => {
+            Page::Apps if matches!(app.path_check, library::PathCheck::Done(Ok(ref report)) if !report.conflicts.is_empty()) => {
                 Self::PathConflicts
             }
             Page::Apps if app.pending.is_empty() => Self::Apps,
@@ -118,11 +118,14 @@ impl Run {
                 let managed = app.paths.bin.join("rg");
                 rg.executables.push(managed.clone());
                 app.receipts = vec![rg];
-                app.path_check = library::PathCheck::Done(Ok(vec![pathenv::ShadowedCommand {
-                    command: "rg".into(),
-                    first: "/fixtures/other/bin/rg".into(),
-                    managed,
-                }]));
+                app.path_check = library::PathCheck::Done(Ok(pathenv::PathReport {
+                    checked: 1,
+                    conflicts: vec![pathenv::ShadowedCommand {
+                        command: "rg".into(),
+                        first: "/fixtures/other/bin/rg".into(),
+                        managed,
+                    }],
+                }));
             }
             Screen::Apps | Screen::Updates => {
                 self.send(app, Message::Nav(Page::Apps))?;

@@ -690,6 +690,7 @@ impl Rustyard {
             Message::Renamed(id, r) => {
                 self.busy.remove(&id);
                 self.receipts = receipts::load_all(&self.paths);
+                self.path_check = library::PathCheck::Idle;
                 match r {
                     Ok(m) => self.notify(m, false),
                     Err(e) => self.notify(e, true),
@@ -1177,7 +1178,7 @@ impl Rustyard {
                     let started = Instant::now();
                     self.path_check = library::PathCheck::Checking(started);
                     return work(
-                        move || pathenv::path_conflicts(&paths).map_err(|e| e.to_string()),
+                        move || pathenv::path_report(&paths).map_err(|e| e.to_string()),
                         move |report| Message::PathChecked(started, report),
                     );
                 }

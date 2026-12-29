@@ -21,7 +21,17 @@ pub struct ShadowedCommand {
     pub managed: PathBuf,
 }
 
+#[derive(Debug, Clone, Default)]
+pub struct PathReport {
+    pub checked: usize,
+    pub conflicts: Vec<ShadowedCommand>,
+}
+
 pub fn path_conflicts(paths: &Paths) -> Result<Vec<ShadowedCommand>> {
+    Ok(path_report(paths)?.conflicts)
+}
+
+pub fn path_report(paths: &Paths) -> Result<PathReport> {
     if !paths.bin.is_dir() {
         bail!("cannot check PATH conflicts: {} is missing", paths.bin.display());
     }
@@ -50,7 +60,10 @@ pub fn path_conflicts(paths: &Paths) -> Result<Vec<ShadowedCommand>> {
             }
         }
     }
-    let mut shadowed = Vec::new();
+    let mut report = PathReport {
+        checked: commands.len(),
+        conflicts: Vec::new(),
+    };
     for ((command, _), (_, managed)) in commands {
         let Some(first) = pkgmgr::which(&command) else {
             bail!(
@@ -60,7 +73,7 @@ pub fn path_conflicts(paths: &Paths) -> Result<Vec<ShadowedCommand>> {
         };
         match same_program(&first, &managed) {
             Some(true) => {}
-            Some(false) => shadowed.push(ShadowedCommand {
+            Some(false) => report.conflicts.push(ShadowedCommand {
                 command,
                 first,
                 managed,
@@ -72,7 +85,7 @@ pub fn path_conflicts(paths: &Paths) -> Result<Vec<ShadowedCommand>> {
             ),
         }
     }
-    Ok(shadowed)
+    Ok(report)
 }
 
 fn managed_command(paths: &Paths, exe: &Path, extensions: &[String]) -> Option<(String, usize)> {

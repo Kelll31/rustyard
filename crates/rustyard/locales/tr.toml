@@ -379,6 +379,7 @@ library_path_conflict = "{command} · Başka bir kopya önce geliyor"
 library_path_first = "PATH’te ilk bulunan: {path}"
 library_path_managed = "Rustyard’ın yönettiği kopya: {path}"
 library_path_clear = "PATH’te yönetilen komutlar için çakışma bulunamadı."
+library_path_empty = "PATH’te denetlenebilecek yönetilen komut yok."
 library_path_shell = "Kabuk takma adları, işlevler ve önbellekteki yollar çalıştırılan programı değiştirebilir."
 library_path_error = "PATH denetimi tamamlanamadı. {error}"
 

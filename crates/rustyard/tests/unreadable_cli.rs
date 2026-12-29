@@ -1861,6 +1861,30 @@ fn path_conflicts_report_only_managed_commands_in_name_order() {
 }
 
 #[test]
+fn path_report_counts_only_available_commands() {
+    const HOME: &str = "RUSTYARD_TEST_PATH_REPORT_HOME";
+    if let Some(root) = std::env::var_os(HOME) {
+        let paths = rustyard_core::paths::Paths::under(root.into());
+        let report = rustyard_core::pathenv::path_report(&paths).unwrap();
+        assert_eq!(report.checked, 1);
+        assert!(report.conflicts.is_empty());
+        return;
+    }
+
+    let home = path_fixture(&["rg", "bat"]);
+    let bin = home.0.join("bin");
+    std::fs::remove_file(bin.join(format!("bat{}", std::env::consts::EXE_SUFFIX))).unwrap();
+    let out = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "path_report_counts_only_available_commands"])
+        .env(HOME, &home.0)
+        .env("PATH", &bin)
+        .env("PATHEXT", ".EXE;.CMD")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", said(&out));
+}
+
+#[test]
 fn path_conflicts_skip_absent_and_unmanaged_paths() {
     let home = path_fixture(&["rg"]);
     let bin = home.0.join("bin");
@@ -1875,6 +1899,10 @@ fn path_conflicts_skip_absent_and_unmanaged_paths() {
     path_receipt(&home, "test", &[bin.join(&rg)]);
     let report = path_report(&home, &[&ext, &bin], ".EXE;.CMD");
     assert!(!report.contains("first on PATH"), "{report}");
+    assert!(
+        report.contains("No conflicts found among managed commands available through PATH."),
+        "{report}"
+    );
 }
 
 #[test]

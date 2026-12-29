@@ -379,6 +379,7 @@ library_path_conflict = "{command} · Другая копия найдена р�
 library_path_first = "Первой в PATH найдена копия {path}"
 library_path_managed = "Копия Rustyard — {path}"
 library_path_clear = "Для команд под управлением Rustyard конфликтов в PATH нет."
+library_path_empty = "В PATH нет доступных для проверки команд под управлением Rustyard."
 library_path_shell = "На запуск также влияют псевдонимы, функции и кеш путей командной оболочки."
 library_path_error = "Не удалось завершить проверку PATH. {error}"
 

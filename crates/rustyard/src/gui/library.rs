@@ -5,14 +5,6 @@ const UPDATE_SLOT: f32 = 76.0;
 const AUTO_UPDATE_SLOT: f32 = 112.0;
 const STAR_SLOT: f32 = 76.0;
 
-pub(super) type PathReport = Result<Vec<pathenv::ShadowedCommand>, String>;
-
-pub(super) enum PathCheck {
-    Idle,
-    Checking(Instant),
-    Done(PathReport),
-}
-
 fn slot<'a>(width: f32, content: Option<Element<'a, Message>>) -> Element<'a, Message> {
     match content {
         Some(c) => container(c).width(width).align_x(Alignment::End).into(),
@@ -494,9 +486,7 @@ impl Rustyard {
             col = col.push(list(list_rows, [12, 8]));
         }
         col = col.push(unmanaged);
-        if self.receipts.iter().any(|r| {
-            matches!(r.method, Method::Managed { .. }) && r.executables.iter().any(|exe| exe.parent() == Some(&self.paths.bin))
-        }) {
+        if self.receipts.iter().any(|r| !r.executables.is_empty()) {
             col = col.push(self.path_section());
         }
         col.into()
@@ -519,14 +509,27 @@ impl Rustyard {
             .spacing(8)
             .into();
         }
+        if !self
+            .receipts
+            .iter()
+            .any(|r| matches!(r.method, Method::Managed { .. }) && !r.executables.is_empty())
+        {
+            return faint(t, t.library_path_present(dir)).size(12.5).into();
+        }
         let label = match self.path_check {
             PathCheck::Idle => t.library_check_path(),
             PathCheck::Checking(_) => t.library_checking(),
             PathCheck::Done(_) => t.library_check_again(),
         };
+        let summary = match &self.path_check {
+            PathCheck::Done(Err(error)) => dialog::warn(t, t.library_path_error(error)),
+            PathCheck::Done(Ok(report)) if report.checked == 0 => muted(t, t.library_path_empty()),
+            PathCheck::Done(Ok(report)) if report.conflicts.is_empty() => muted(t, t.library_path_clear()),
+            _ => muted(t, t.library_path_present(dir)),
+        };
         let mut section = column![
             row![
-                note(t.library_path_present(dir)),
+                summary.size(13).width(FILL).wrapping(text::Wrapping::WordOrGlyph),
                 small(t, label, style::secondary)
                     .on_press_maybe((!matches!(self.path_check, PathCheck::Checking(_))).then_some(Message::CheckPath))
             ]
@@ -534,38 +537,37 @@ impl Rustyard {
             .align_y(Alignment::Center)
         ]
         .spacing(10);
-        if let PathCheck::Done(report) = &self.path_check {
-            match report {
-                Err(error) => {
-                    return section
-                        .push(
-                            dialog::warn(t, t.library_path_error(error))
-                                .size(13)
+        if let PathCheck::Done(Ok(report)) = &self.path_check
+            && report.checked > 0
+        {
+            if !report.conflicts.is_empty() {
+                let conflicts = report
+                    .conflicts
+                    .iter()
+                    .map(|r| {
+                        column![
+                            dialog::warn(t, t.library_path_conflict(&r.command))
+                                .size(14)
                                 .wrapping(text::Wrapping::WordOrGlyph),
-                        )
-                        .into();
-                }
-                Ok(rows) if rows.is_empty() => section = section.push(t.text(t.library_path_clear()).size(13.5)),
-                Ok(rows) => {
-                    let conflicts = rows
-                        .iter()
-                        .map(|r| {
-                            column![
-                                dialog::warn(t, t.library_path_conflict(&r.command))
-                                    .size(14)
-                                    .wrapping(text::Wrapping::WordOrGlyph),
-                                note(t.library_path_first(r.first.display())),
-                                note(t.library_path_managed(r.managed.display()))
-                            ]
-                            .spacing(4)
-                            .into()
-                        })
-                        .collect();
-                    section = section.push(list(conflicts, [12, 14]));
-                }
+                            note(t.library_path_first(r.first.display())),
+                            note(t.library_path_managed(r.managed.display()))
+                        ]
+                        .spacing(4)
+                        .into()
+                    })
+                    .collect();
+                section = section.push(list(conflicts, [12, 14]));
             }
             section = section.push(faint(t, t.library_path_shell()).size(12.5));
         }
         section.into()
     }
+}
+
+pub(super) type PathResult = Result<pathenv::PathReport, String>;
+
+pub(super) enum PathCheck {
+    Idle,
+    Checking(Instant),
+    Done(PathResult),
 }

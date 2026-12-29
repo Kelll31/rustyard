@@ -300,11 +300,14 @@ fn path_check_reports_both_copies_and_can_be_repeated() {
     app.path_check = library::PathCheck::Checking(at);
     let _ = app.update(Message::PathChecked(
         at,
-        Ok(vec![pathenv::ShadowedCommand {
-            command: "rg".into(),
-            first: first.clone(),
-            managed: managed.clone(),
-        }]),
+        Ok(pathenv::PathReport {
+            checked: 1,
+            conflicts: vec![pathenv::ShadowedCommand {
+                command: "rg".into(),
+                first: first.clone(),
+                managed: managed.clone(),
+            }],
+        }),
     ));
     let (_, labels) = my_apps_view(&app);
     assert!(labels.contains(&t.library_path_first(first.display())));
@@ -313,14 +316,54 @@ fn path_check_reports_both_copies_and_can_be_repeated() {
     assert!(labels.contains(t.library_path_shell()));
     assert!(!labels.contains(t.library_path_clear()));
 
-    let _ = app.update(Message::CheckPath);
+    assert_eq!(app.update(Message::CheckPath).units(), 1);
+    assert_eq!(app.update(Message::CheckPath).units(), 0);
     let library::PathCheck::Checking(again) = app.path_check else {
         panic!()
     };
-    let _ = app.update(Message::PathChecked(again, Ok(vec![])));
+    let _ = app.update(Message::PathChecked(
+        again,
+        Ok(pathenv::PathReport {
+            checked: 1,
+            conflicts: Vec::new(),
+        }),
+    ));
     let (_, labels) = my_apps_view(&app);
     assert!(labels.contains(t.library_path_clear()));
+    assert!(!labels.contains(t.library_path_empty()));
+    assert!(!labels.contains(&t.library_path_present(app.paths.bin.display())));
     assert!(!labels.contains(&t.library_path_first(first.display())));
+}
+
+#[test]
+fn path_check_distinguishes_no_available_commands_from_no_conflicts() {
+    let (_home, mut app) = opened("path-empty");
+    let mut rg = receipt("ripgrep", &[]);
+    rg.executables.push(app.paths.bin.join("rg"));
+    app.receipts.push(rg);
+    let t = app.t();
+    let at = Instant::now();
+    app.path_check = library::PathCheck::Checking(at);
+    let _ = app.update(Message::PathChecked(at, Ok(pathenv::PathReport::default())));
+    let (_, labels) = my_apps_view(&app);
+    assert!(labels.contains(t.library_path_empty()));
+    assert!(labels.contains(t.library_check_again()));
+    assert!(!labels.contains(t.library_path_clear()));
+    assert!(!labels.contains(t.library_path_shell()));
+}
+
+#[test]
+fn an_installer_that_kept_the_old_executables_can_still_add_their_directory_to_path() {
+    let (_home, mut app) = opened("path-assisted");
+    let mut rg = receipt("ripgrep", &[]);
+    rg.method = Method::Assisted { format: Format::Msi };
+    rg.executables.push(app.paths.bin.join("rg"));
+    app.receipts.push(rg);
+    let t = app.t();
+    let (_, labels) = my_apps_view(&app);
+    assert!(labels.contains(t.common_add_to_path()));
+    assert!(labels.contains(&t.library_path_missing(app.paths.bin.display())));
+    assert!(!labels.contains(t.library_check_path()));
 }
 
 #[test]
@@ -341,7 +384,15 @@ fn an_incomplete_or_outdated_path_check_never_says_the_commands_are_clear() {
         panic!()
     };
     app.refresh_updates();
-    let _ = app.update(Message::PathChecked(started, Ok(vec![])));
+    let _ = app.update(Message::PathChecked(started, Ok(pathenv::PathReport::default())));
+    assert!(matches!(app.path_check, library::PathCheck::Idle));
+
+    let _ = app.update(Message::CheckPath);
+    let library::PathCheck::Checking(started) = app.path_check else {
+        panic!()
+    };
+    let _ = app.update(Message::Renamed("ripgrep".into(), Ok(String::new())));
+    let _ = app.update(Message::PathChecked(started, Ok(pathenv::PathReport::default())));
     assert!(matches!(app.path_check, library::PathCheck::Idle));
 }
 

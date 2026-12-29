@@ -379,6 +379,7 @@ library_path_conflict = "{command} · 別のコピーが優先されます"
 library_path_first = "PATH で最初に見つかったファイル：{path}"
 library_path_managed = "Rustyard が管理するファイル：{path}"
 library_path_clear = "PATH 上の管理対象コマンドに競合は見つかりませんでした。"
+library_path_empty = "PATH 上に確認できる管理対象コマンドがありません。"
 library_path_shell = "シェルのエイリアス、関数、パスのキャッシュによって実行されるプログラムが変わる場合があります。"
 library_path_error = "PATH の確認を完了できませんでした。{error}"
 
