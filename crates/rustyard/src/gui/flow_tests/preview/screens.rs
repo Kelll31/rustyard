@@ -259,7 +259,7 @@ fn keyboard_shortcuts_keep_the_search_cursor_and_ignore_typing_behind_the_guide(
     use iced::keyboard::key::{Code, Named};
     let (home, mut app) = opened("shortcuts-focus");
     fs::create_dir_all(&home.0).map_err(|e| e.to_string())?;
-    let opts = Options::try_parse_from(["gui-preview", "--screen", "search"]).unwrap();
+    let opts = Options::try_parse_from(["gui-preview", "--screen", "search", "--timeout-ms", "30000"]).unwrap();
     let mut run = Run::new(app.index.clone(), opts, home.0.clone())?;
     run.prepare(&mut app, Screen::Search)?;
     let task = app.update(Message::FocusSearch);
