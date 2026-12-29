@@ -287,6 +287,7 @@ impl Rustyard {
     fn receipt_gone(&mut self, id: &str, res: Result<String, String>) -> Task<Message> {
         self.busy.remove(id);
         self.plans.remove(id);
+        self.storage.invalidate();
         self.receipts = receipts::load_all(&self.paths);
         self.refresh_updates();
         match res {
@@ -549,6 +550,18 @@ impl Rustyard {
                 return to_top();
             }
             Message::FilterInstalled(q) => self.installed_query = q,
+            Message::MeasureStorage => {
+                if let Some(request) = self.storage.start() {
+                    let paths = self.paths.clone();
+                    let installed = self.receipts.clone();
+                    return work(
+                        move || install::storage::measure(&paths, &installed),
+                        move |sizes| Message::StorageMeasured(request, sizes),
+                    );
+                }
+            }
+            Message::StorageMeasured(request, sizes) => self.storage.finish(request, sizes),
+            Message::LargestFirst(on) => self.storage.largest_first = on,
             Message::Escape => return self.escape(),
             Message::FocusSearch if self.modal() || self.walk.is_some() => {}
             Message::FocusSearch => {
@@ -689,6 +702,7 @@ impl Rustyard {
             }
             Message::Renamed(id, r) => {
                 self.busy.remove(&id);
+                self.storage.invalidate();
                 self.receipts = receipts::load_all(&self.paths);
                 match r {
                     Ok(m) => self.notify(m, false),
@@ -849,6 +863,7 @@ impl Rustyard {
                 {
                     line = t.actions_now_manages(&r.name);
                 }
+                self.storage.invalidate();
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);

@@ -596,6 +596,125 @@ fn czkawka_installs_its_terminal_program_and_not_its_window_app() {
 }
 
 #[test]
+fn storage_counts_unique_managed_files_and_unshared_launcher_copies() {
+    let dir = crate::archive::tests::temp_dir("storage");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir);
+    let mut r = receipt();
+    let app = paths.apps.join(&r.id);
+    let program = app.join("sub/tool");
+    let hard = paths.bin.join("tool");
+    let copy = paths.bin.join("tool-copy");
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    fs::create_dir_all(&paths.bin).unwrap();
+    fs::write(&program, b"abc").unwrap();
+    fs::write(app.join("notes"), b"de").unwrap();
+    fs::hard_link(&program, &hard).unwrap();
+    fs::copy(&program, &copy).unwrap();
+    r.files = vec![app.clone(), app.join("sub"), program.clone()];
+    r.executables = vec![hard, copy.clone()];
+    r.copies.insert("tool-copy".into(), net::sha256_file(&copy).unwrap());
+    let mut other = receipt();
+    other.id = "other".into();
+    let second = paths.apps.join(&other.id);
+    fs::create_dir_all(&second).unwrap();
+    fs::hard_link(&program, second.join("shared")).unwrap();
+    fs::write(second.join("extra"), b"f").unwrap();
+    other.files = vec![second];
+    let sizes = storage::measure(&paths, &[r.clone(), other]);
+    assert_eq!(sizes.by_app["tool"].bytes, 8);
+    assert_eq!(sizes.by_app["other"].bytes, 4);
+    assert_eq!(sizes.total.known_bytes(), Some(9));
+    assert!(!sizes.total.partial);
+
+    fs::write(&copy, b"replacement").unwrap();
+    let sizes = storage::measure(&paths, &[r]);
+    assert_eq!(sizes.total.known_bytes(), Some(5));
+    assert!(sizes.total.partial);
+}
+
+#[test]
+fn storage_skips_external_managers_missing_files_and_other_apps() {
+    let dir = crate::archive::tests::temp_dir("storage-scope");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir);
+    let other = paths.apps.join("someone-else");
+    let mut r = receipt();
+    let app = paths.apps.join(&r.id);
+    fs::create_dir_all(&app).unwrap();
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("private"), b"foreign").unwrap();
+    fs::write(app.join("tool"), b"ours").unwrap();
+    r.files = vec![
+        app.clone(),
+        other,
+        paths.apps.clone(),
+        app.join("missing"),
+        paths.data.clone(),
+    ];
+    let mut assisted = r.clone();
+    assisted.id = "installer".into();
+    assisted.method = Method::Assisted {
+        format: Format::Installer,
+    };
+    let mut package = r.clone();
+    package.id = "external".into();
+    package.method = Method::Package {
+        manager: Manager::Scoop,
+        package: "external".into(),
+        installed_by: None,
+    };
+    let sizes = storage::measure(&paths, &[r, assisted, package]);
+    assert_eq!(sizes.by_app.len(), 1);
+    assert_eq!(sizes.total.known_bytes(), Some(4));
+    assert!(sizes.total.partial);
+}
+
+#[test]
+fn storage_distinguishes_an_empty_bundle_from_an_unknown_size() {
+    let dir = crate::archive::tests::temp_dir("storage-bundle");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir);
+    let mut r = receipt();
+    let bundle = paths.mac_apps.join("Tool.app");
+    let count = |r: &Receipt| storage::measure(&paths, std::slice::from_ref(r)).total.known_bytes();
+    assert_eq!(count(&r), None);
+    r.files.push(bundle.clone());
+    r.launch = Some(bundle.clone());
+    fs::create_dir_all(&bundle).unwrap();
+    assert_eq!(count(&r), Some(0));
+    fs::write(bundle.join("Tool"), b"abcd").unwrap();
+    assert_eq!(count(&r), Some(4));
+    r.launch = None;
+    assert_eq!(count(&r), None);
+}
+
+#[cfg(unix)]
+#[test]
+fn storage_never_follows_a_link_from_an_app_or_a_receipt() {
+    let dir = crate::archive::tests::temp_dir("storage-links");
+    let _cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir);
+    let mut r = receipt();
+    let app = paths.apps.join(&r.id);
+    fs::create_dir_all(&app).unwrap();
+    fs::write(paths.data.join("outside"), b"secret").unwrap();
+    fs::write(app.join("tool"), b"ok").unwrap();
+    std::os::unix::fs::symlink(&paths.data, app.join("link")).unwrap();
+    r.files = vec![app.clone()];
+    let size = storage::measure(&paths, std::slice::from_ref(&r)).total;
+    assert_eq!(size.known_bytes(), Some(2));
+    assert!(!size.partial);
+    r.files = vec![app.join("link/outside")];
+    assert_eq!(
+        storage::measure(&paths, std::slice::from_ref(&r)).total.known_bytes(),
+        None
+    );
+    r.files = vec![app.join("link")];
+    assert_eq!(storage::measure(&paths, &[r]).total.known_bytes(), None);
+}
+
+#[test]
 fn a_registered_program_is_used_only_while_its_file_exists() {
     let dir = crate::archive::tests::temp_dir("registered program");
     let _cleanup = Cleanup(dir.clone());

@@ -296,6 +296,48 @@ fn present(id: &str) -> oxidize::Present {
 }
 
 #[test]
+fn my_apps_measures_on_demand_and_discards_results_from_old_installations() {
+    use iced::futures::{StreamExt, executor::block_on};
+    use iced_runtime::{Action, task::into_stream};
+
+    let (_home, mut app) = opened("storage");
+    for (id, bytes) in [("bat", 8), ("ripgrep", 17)] {
+        let mut r = receipt(id, &[]);
+        let dir = app.paths.apps.join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(id), vec![0; bytes]).unwrap();
+        r.files.push(dir);
+        receipts::save(&app.paths, &r).unwrap();
+        app.receipts.push(r);
+    }
+    let t = app.t();
+    assert!(my_apps_view(&app).1.contains(t.library_storage_check()));
+    let mut scan = into_stream(app.update(Message::MeasureStorage)).unwrap();
+    assert!(into_stream(app.update(Message::MeasureStorage)).is_none());
+    assert!(my_apps_view(&app).1.contains(t.library_storage_working()));
+    let Some(Action::Output(done)) = block_on(scan.next()) else {
+        panic!("missing measurement");
+    };
+    let _ = app.update(done.clone());
+    let labels = my_apps_view(&app).1;
+    assert!(labels.contains(&t.library_storage_total(t.library_storage_bytes(25))));
+    assert!(labels.contains(&t.library_storage_bytes(8)));
+    assert_eq!(app.installed_shown()[0].id, "bat");
+    let _ = app.update(Message::LargestFirst(true));
+    assert_eq!(app.installed_shown()[0].id, "ripgrep");
+    let _ = app.update(Message::FilterInstalled("bat".into()));
+    assert_eq!(app.installed_shown().len(), 1);
+    assert_eq!(app.installed_shown()[0].id, "bat");
+    let _ = app.update(Message::Renamed("bat".into(), Ok(String::new())));
+    assert!(my_apps_view(&app).1.contains(t.library_storage_check()));
+    let pending = app.storage.start().unwrap();
+    let _ = app.update(done);
+    assert!(my_apps_view(&app).1.contains(t.library_storage_working()));
+    let _ = app.update(Message::StorageMeasured(pending, install::storage::Sizes::default()));
+    assert!(my_apps_view(&app).1.contains(t.library_storage_unknown()));
+}
+
+#[test]
 fn my_apps_keeps_the_filter_editable_after_uninstalling_the_match() {
     let (_home, mut app) = opened("filter-uninstall");
     app.receipts = vec![receipt("ripgrep", &[]), receipt("bat", &[])];

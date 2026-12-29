@@ -244,6 +244,10 @@ The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `cr
 
 ## Where files go
 
+In **My apps**, choose **Check sizes** to measure files installed directly by Rustyard. The total counts a file shared by hard links once, even across apps. Each app shows the size of its own files. **Largest first** sorts the list, and **Check again** refreshes the numbers. Filtering the list leaves the total for all apps in place.
+
+The figures use file lengths. Disk allocation, user data and caches outside the installation are excluded. Rustyard skips symbolic links. A partial size means some files could not be counted. System installers and package managers keep their own records, so their sizes are unknown.
+
 | | Windows | macOS | Linux |
 |---|---|---|---|
 | Programs on PATH | `%LOCALAPPDATA%\rustyard\bin` | `~/.local/bin` | `~/.local/bin` |

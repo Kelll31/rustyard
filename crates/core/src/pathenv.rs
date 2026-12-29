@@ -113,7 +113,7 @@ fn same_program(a: &Path, b: &Path) -> Option<bool> {
 }
 
 #[cfg(windows)]
-fn file_id(path: &Path) -> Option<(u64, [u8; 16])> {
+pub(crate) fn file_id(path: &Path) -> Option<(u64, [u8; 16])> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{ERROR_CANT_ACCESS_FILE, HANDLE};

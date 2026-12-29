@@ -5,6 +5,84 @@ const UPDATE_SLOT: f32 = 76.0;
 const AUTO_UPDATE_SLOT: f32 = 112.0;
 const STAR_SLOT: f32 = 76.0;
 
+#[derive(Default)]
+pub(super) struct Storage {
+    request: u64,
+    measuring: bool,
+    sizes: Option<install::storage::Sizes>,
+    pub(super) largest_first: bool,
+}
+
+impl Storage {
+    pub(super) fn invalidate(&mut self) {
+        *self = Self {
+            request: self.request,
+            ..Self::default()
+        };
+    }
+
+    pub(super) fn start(&mut self) -> Option<u64> {
+        if self.measuring {
+            return None;
+        }
+        self.request += 1;
+        self.measuring = true;
+        Some(self.request)
+    }
+
+    pub(super) fn finish(&mut self, request: u64, sizes: install::storage::Sizes) {
+        if self.measuring && self.request == request {
+            self.measuring = false;
+            self.sizes = Some(sizes);
+        }
+    }
+
+    fn controls(&self, t: I18n) -> Element<'static, Message> {
+        let label = if self.measuring {
+            t.library_storage_working()
+        } else if self.sizes.is_some() {
+            t.library_storage_again()
+        } else {
+            t.library_storage_check()
+        };
+        let summary = self.sizes.as_ref().map_or_else(
+            || t.library_storage_hint().to_string(),
+            |s| t.library_storage_total(storage_size(t, Some(&s.total))),
+        );
+        row![
+            small(t, label, style::secondary).on_press_maybe((!self.measuring).then_some(Message::MeasureStorage)),
+            muted(t, summary).size(13).width(FILL),
+            self.sizes.as_ref().filter(|s| s.by_app.len() > 1).map(|_| {
+                checkbox(self.largest_first)
+                    .label(t.library_storage_largest())
+                    .font(t.ui_font())
+                    .text_size(13)
+                    .on_toggle(Message::LargestFirst)
+            }),
+        ]
+        .spacing(12)
+        .align_y(Alignment::Center)
+        .into()
+    }
+}
+
+fn storage_size(t: I18n, size: Option<&install::storage::Size>) -> String {
+    let Some(s) = size.filter(|s| s.known_bytes().is_some()) else {
+        return t.library_storage_unknown().into();
+    };
+    let value = match s.bytes {
+        n @ 0..1_000 => t.library_storage_bytes(n),
+        n @ 1_000..1_000_000 => t.library_storage_kb(t.decimal(n as f64 / 1e3)),
+        n @ 1_000_000..1_000_000_000 => t.common_mb(t.decimal(n as f64 / 1e6)),
+        n => t.library_storage_gb(t.decimal(n as f64 / 1e9)),
+    };
+    if s.partial {
+        t.library_storage_partial(value)
+    } else {
+        value
+    }
+}
+
 fn slot<'a>(width: f32, content: Option<Element<'a, Message>>) -> Element<'a, Message> {
     match content {
         Some(c) => container(c).width(width).align_x(Alignment::End).into(),
@@ -165,7 +243,11 @@ impl Rustyard {
             .filter(|r| q.is_empty() || r.name.to_lowercase().contains(&q) || r.id.contains(&q))
             .collect();
         let waiting = |r: &Receipt| !self.updates().iter().any(|u| u.id == r.id);
-        shown.sort_by_key(|r| (waiting(r), r.name.to_lowercase()));
+        let sizes = self.storage.sizes.as_ref().filter(|_| self.storage.largest_first);
+        shown.sort_by_cached_key(|r| {
+            let bytes = sizes.and_then(|s| s.by_app.get(&r.id)?.known_bytes());
+            (std::cmp::Reverse(bytes), waiting(r), r.name.to_lowercase())
+        });
         shown
     }
 
@@ -345,6 +427,9 @@ impl Rustyard {
                 ))
                 .into();
         }
+        if self.receipts.iter().any(|r| matches!(r.method, Method::Managed { .. })) {
+            col = col.push(self.storage.controls(t));
+        }
         let shown = self.installed_shown();
         if shown.is_empty() && unmanaged.is_none() {
             col = col.push(muted(t, t.library_no_match(&self.installed_query)).size(14));
@@ -458,6 +543,10 @@ impl Rustyard {
                     column![
                         name,
                         how,
+                        self.storage
+                            .sizes
+                            .as_ref()
+                            .map(|sizes| { muted(t, storage_size(t, sizes.by_app.get(&r.id))).size(12.5) }),
                         (!r.replaces.is_empty()).then(|| self.replaced(r)),
                         self.index
                             .block(&r.id, Some(&r.version), r.sha256.as_deref())

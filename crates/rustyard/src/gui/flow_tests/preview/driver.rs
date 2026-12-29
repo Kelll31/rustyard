@@ -157,6 +157,20 @@ impl Run {
             Message::Query(_) => "Query",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
+            Message::MeasureStorage => {
+                let request = app.storage.start().ok_or("already measuring")?;
+                let mut sizes = install::storage::Sizes::default();
+                for (id, bytes) in [("ripgrep", 4_800_000), ("bat", 3_900_000)] {
+                    sizes
+                        .by_app
+                        .insert(id.into(), install::storage::Size { bytes, partial: false });
+                    sizes.total.bytes += bytes;
+                }
+                self.log(json!({"source":source,"message":"MeasureStorage"}))?;
+                return self.send(app, Message::StorageMeasured(request, sizes));
+            }
+            Message::StorageMeasured(..) if source == "fixture" => "StorageMeasured",
+            Message::LargestFirst(_) => "LargestFirst",
             Message::LanguageMenu(_) => "LanguageMenu",
             Message::SetLanguage(_) => "SetLanguage",
             Message::Cancel => "Cancel",

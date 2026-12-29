@@ -11,6 +11,7 @@ mod restart;
 mod running;
 #[cfg(test)]
 mod running_tests;
+pub mod storage;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
