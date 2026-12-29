@@ -299,6 +299,7 @@ enum Message {
     Dismiss,
     Nothing,
     Window(chrome::Op),
+    NativeFrame(bool),
     Icons(Vec<(String, img::Handle)>),
     IconsLoaded,
     Progress(String, Progress),
@@ -358,6 +359,7 @@ struct Rustyard {
     shown: usize,
     width: f32,
     place: Option<WindowPlace>,
+    native_frame: bool,
     run: Option<Run>,
     runs: u64,
     now: std::time::Instant,
@@ -1010,7 +1012,7 @@ impl Rustyard {
             Task::done(Message::Recheck),
             Task::done(Message::Scan),
             state.load_icons(),
-            place::restore(place),
+            place::restore(place).map(Message::NativeFrame),
         ]);
         (state, tasks)
     }
@@ -1072,6 +1074,7 @@ impl Rustyard {
             shown: PAGE,
             width: place.map_or(chrome::SIZE, |p| p.normal_size).width,
             place,
+            native_frame: false,
             run: None,
             runs: 0,
             now: std::time::Instant::now(),
@@ -1444,7 +1447,11 @@ impl Rustyard {
                     .style(style::backdrop),
             ));
         }
-        chrome::frame(layers.into())
+        if self.native_frame {
+            layers.into()
+        } else {
+            chrome::frame(layers.into())
+        }
     }
 }
 

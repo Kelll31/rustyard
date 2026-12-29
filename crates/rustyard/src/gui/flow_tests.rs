@@ -24,6 +24,50 @@ fn opened(name: &str) -> (Home, Rustyard) {
     (Home(dir), app)
 }
 
+#[cfg(windows)]
+#[test]
+fn the_native_frame_leaves_the_top_row_of_window_buttons_clickable() {
+    use chrome::Op;
+    use iced::advanced::{Layout, Shell, clipboard, layout, widget::Tree};
+    use iced::mouse::{Button, Cursor, Event::*};
+
+    let (_home, mut app) = opened("native-frame");
+    let renderer = visual::software_renderer();
+    let size = chrome::MIN_SIZE;
+    for installed in [false, true] {
+        let _ = app.update(Message::NativeFrame(installed));
+        let mut view = app.view();
+        let mut tree = Tree::new(&view);
+        let node = view
+            .as_widget_mut()
+            .layout(&mut tree, &renderer, &layout::Limits::new(iced::Size::ZERO, size));
+        let mut click = |from_right| {
+            let cursor = Cursor::Available(iced::Point::new(size.width - from_right, 0.0));
+            let mut messages = vec![];
+            for event in [ButtonPressed(Button::Left), ButtonReleased(Button::Left)] {
+                view.as_widget_mut().update(
+                    &mut tree,
+                    &iced::Event::Mouse(event),
+                    Layout::new(&node),
+                    cursor,
+                    &renderer,
+                    &mut clipboard::Null,
+                    &mut Shell::new(&mut messages),
+                    &iced::Rectangle::with_size(size),
+                );
+            }
+            messages
+        };
+        if installed {
+            assert!(matches!(click(115.0)[..], [Message::Window(Op::Minimize)]));
+            assert!(matches!(click(69.0)[..], [Message::Window(Op::Maximize)]));
+            assert!(matches!(click(1.0)[..], [Message::Window(Op::Close)]));
+        } else {
+            assert!(matches!(click(1.0)[..], [Message::Window(Op::Resize(_))]));
+        }
+    }
+}
+
 fn found(program: &str, id: &str, rel: Relation, note: Option<&str>) -> Found {
     Found {
         incumbent_id: program.into(),

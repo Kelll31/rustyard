@@ -1178,6 +1178,7 @@ impl Rustyard {
             }
             Message::Window(chrome::Op::Close) => return self.leave(Leaving::Close),
             Message::Window(op) => return chrome::apply(op),
+            Message::NativeFrame(installed) => self.native_frame = installed,
             Message::Icons(list) => self.icons.extend(list.into_iter().map(|(url, h)| (url, Some(h)))),
             Message::IconsLoaded => self.icon_loads = self.icon_loads.saturating_sub(1),
         }
