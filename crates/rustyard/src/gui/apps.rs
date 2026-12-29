@@ -1084,6 +1084,7 @@ impl Rustyard {
             col = col.push(ask);
         }
         col = col.push(self.featured_view());
+        col = col.push(self.pack_suggestions());
         col = col.push(match self.found_shelf() {
             Some(shelf) => shelf,
             None => column![group_title(t, t.apps_popular_swaps()), self.swaps()]

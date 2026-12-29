@@ -25,6 +25,10 @@ registry/apps/*.toml ──(GitHub Actions)─────────▶ index.
 2. **Resolution.** For your OS and CPU, Rustyard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file Rustyard created. Uninstall removes those files, and only if they are inside Rustyard's own directories.
 
+### Tools for your setup
+
+Discover suggests up to three missing tools from [developer packs](../crates/rustyard/assets/developer-packs.json) that include something you already have. Packs with more installed tools come first. The list uses the local catalog, receipts and apps Rustyard already detected. It sends no inventory anywhere. Open a suggestion to see the app, or choose **Not now** to hide the list until you restart Rustyard.
+
 ## Search
 
 The app and `rustyard search` search the registry on your computer, and rustyard.store runs the same search code in your browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.

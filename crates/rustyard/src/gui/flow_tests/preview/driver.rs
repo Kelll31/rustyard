@@ -155,6 +155,7 @@ impl Run {
             Message::ClearNeeds => "ClearNeeds",
             Message::IncludeUnknown(_) => "IncludeUnknown",
             Message::Query(_) => "Query",
+            Message::HideSuggestions => "HideSuggestions",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
             Message::LanguageMenu(_) => "LanguageMenu",

@@ -3,6 +3,7 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub(super) enum Screen {
     Discover,
+    Recommendations,
     Browse,
     Search,
     Empty,
@@ -23,6 +24,7 @@ impl Screen {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Discover => "discover",
+            Self::Recommendations => "recommendations",
             Self::Browse => "browse",
             Self::Search => "search",
             Self::Empty => "empty",
@@ -51,6 +53,7 @@ impl Screen {
             return Self::Card;
         }
         match app.page {
+            Page::Discover if app.query.is_empty() && !app.missing_tools().is_empty() => Self::Recommendations,
             Page::Discover if app.query.is_empty() => Self::Discover,
             Page::Discover if app.found(1).0 == 0 => Self::Empty,
             Page::Discover => Self::Search,
@@ -83,6 +86,9 @@ impl Run {
     pub(super) fn prepare(&mut self, app: &mut Rustyard, screen: Screen) -> Result<(), String> {
         match screen {
             Screen::Discover => (),
+            Screen::Recommendations => {
+                app.receipts = ["ripgrep", "bat", "uv"].map(|id| receipt(id, &[])).into();
+            }
             Screen::Browse => self.send(app, Message::Nav(Page::Browse))?,
             Screen::Settings => self.send(app, Message::Nav(Page::Settings))?,
             Screen::Port => self.send(app, Message::Nav(Page::Port))?,

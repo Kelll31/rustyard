@@ -295,6 +295,42 @@ fn present(id: &str) -> oxidize::Present {
     }
 }
 
+fn suggested_tools(app: &Rustyard) -> Vec<&str> {
+    app.missing_tools().into_iter().map(|s| s.app.id()).collect()
+}
+
+#[test]
+fn suggestions_need_a_partial_pack_and_never_repeat_an_installed_tool() {
+    let (_home, mut app) = opened("suggest-tools");
+    assert!(app.pack_suggestions().is_none());
+    app.receipts.push(receipt("ripgrep", &[]));
+    assert_eq!(suggested_tools(&app), ["bat", "fd"]);
+    let _ = app.update(Message::Present(vec![present("bat")]));
+    assert_eq!(suggested_tools(&app), ["fd"]);
+    assert!(app.pack_suggestions().is_some());
+    app.plans.insert("fd".into(), Err("no suitable release".into()));
+    assert!(app.pack_suggestions().is_none());
+    app.plans.clear();
+    app.receipts.push(receipt("fd", &[]));
+    assert!(app.pack_suggestions().is_none());
+}
+
+#[test]
+fn suggestions_favor_more_shared_tools_and_can_be_hidden_for_the_session() {
+    let (_home, mut app) = opened("rank-tools");
+    app.receipts = ["ripgrep", "difftastic", "uv", "ruff"]
+        .map(|id| receipt(id, &[]))
+        .into();
+    assert_eq!(suggested_tools(&app), ["pyrefly", "bat", "fd"]);
+    let _ = app.update(Message::HideSuggestions);
+    let _ = app.update(Message::Nav(Page::Apps));
+    let _ = app.update(Message::Nav(Page::Discover));
+    assert!(app.pack_suggestions().is_none());
+    assert_eq!(app.receipts.len(), 4);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+}
+
 #[test]
 fn my_apps_keeps_the_filter_editable_after_uninstalling_the_match() {
     let (_home, mut app) = opened("filter-uninstall");

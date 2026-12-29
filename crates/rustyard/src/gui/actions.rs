@@ -1019,6 +1019,7 @@ impl Rustyard {
                 self.keep_visible_picks();
                 self.walk_scanned();
             }
+            Message::HideSuggestions => self.suggestions_hidden = true,
             Message::HideProgram(id) => {
                 self.config.hidden_programs.insert(id);
                 self.keep_visible_picks();

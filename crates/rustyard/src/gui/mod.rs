@@ -16,6 +16,7 @@ mod packs;
 mod pixels;
 mod place;
 mod progress;
+mod recommendations;
 mod settings;
 #[cfg(windows)]
 pub mod setup;
@@ -273,6 +274,7 @@ enum Message {
     Scanned(Vec<Found>),
     Present(Vec<oxidize::Present>),
     Pick(String, bool),
+    HideSuggestions,
     HideProgram(String),
     ShowHiddenPrograms,
     SetTheme(ThemeChoice),
@@ -318,6 +320,7 @@ struct Rustyard {
     index: Arc<Index>,
     receipts: Vec<Receipt>,
     page: Page,
+    suggestions_hidden: bool,
     detail: Option<String>,
     query: String,
     searched: std::cell::RefCell<Option<Searched>>,
@@ -1039,6 +1042,7 @@ impl Rustyard {
             index,
             receipts,
             page: Page::Discover,
+            suggestions_hidden: false,
             detail: None,
             language_menu: None,
             query: String::new(),
