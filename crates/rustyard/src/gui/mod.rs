@@ -12,6 +12,7 @@ mod library;
 mod needs;
 mod onboard;
 mod own;
+mod packs;
 mod pixels;
 mod place;
 mod progress;
