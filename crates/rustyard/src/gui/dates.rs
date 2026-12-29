@@ -33,6 +33,23 @@ pub(super) fn day_in(locale: Locale, stamp: &str) -> Option<String> {
     }
     Some(match locale {
         Locale::En => format!("{name} {day}, {year}"),
+        Locale::Uk => {
+            let months = [
+                "січ.",
+                "лют.",
+                "бер.",
+                "квіт.",
+                "трав.",
+                "черв.",
+                "лип.",
+                "серп.",
+                "вер.",
+                "жовт.",
+                "лист.",
+                "груд.",
+            ];
+            format!("{day} {} {year} р.", months[month - 1])
+        }
         Locale::Ru => {
             let months = [
                 "янв.",
@@ -147,6 +164,10 @@ mod tests {
     #[test]
     fn russian_dates_keep_validation_and_identifiers() {
         assert_eq!(day_in(Locale::Ru, "2026-12-21").as_deref(), Some("21 дек. 2026 г."));
+        assert_eq!(day_in(Locale::Uk, "2026-01-21").as_deref(), Some("21 січ. 2026 р."));
+        assert_eq!(day_in(Locale::Uk, "2026-09-21").as_deref(), Some("21 вер. 2026 р."));
+        assert_eq!(day_in(Locale::Uk, "2026-11-21").as_deref(), Some("21 лист. 2026 р."));
+        assert_eq!(day_in(Locale::Uk, "2026-12-21").as_deref(), Some("21 груд. 2026 р."));
         assert_eq!(day_in(Locale::Ru, "2024-02-29").as_deref(), Some("29 февр. 2024 г."));
         assert_eq!(day_in(Locale::Ru, "2026-02-29"), None);
         let data = "https://example.com/2026-12-21 v2026-12-21 2026-12-21T09:30:00Z";

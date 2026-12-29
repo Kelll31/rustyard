@@ -429,7 +429,7 @@ fn empty_search<'a>(t: I18n, query: &str) -> Element<'a, Message> {
 impl Rustyard {
     pub(super) fn action<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
         let t = self.t();
-        let width = if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr) {
+        let width = if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk) {
             104
         } else {
             84
@@ -671,11 +671,13 @@ impl Rustyard {
                 .clip(true),
             container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
             container(self.action(app))
-                .width(if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr) {
-                    104
-                } else {
-                    96
-                })
+                .width(
+                    if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk) {
+                        104
+                    } else {
+                        96
+                    }
+                )
                 .align_x(Alignment::End),
         ]
         .spacing(14)
@@ -888,7 +890,7 @@ impl Rustyard {
         .spacing(14)
         .align_y(Alignment::End);
         let cols = if self.page_width() > 860.0 { 4 } else { 2 };
-        let control_width = if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr) {
+        let control_width = if matches!(t.locale(), Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk) {
             104
         } else {
             96
