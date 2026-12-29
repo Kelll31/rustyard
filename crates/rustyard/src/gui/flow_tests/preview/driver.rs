@@ -100,6 +100,15 @@ impl Run {
         write_json(self.out.join(&filename), &data)?;
         self.frames.push(name.into());
         self.log(json!({"frame":name,"warnings":data["geometry"]["warnings"]}))?;
+        if self.opts.doctor {
+            let mut frame = data;
+            if let Some(foreground) = self.geometry.foreground_json() {
+                frame["geometry"] = foreground;
+            }
+            let image = ::image::RgbaImage::from_raw(pixels.width, pixels.height, bytes)
+                .ok_or("invalid screenshot dimensions")?;
+            self.doctor.record(&self.out, name, &frame, image)?;
+        }
         if let Some(dir) = &self.opts.compare {
             let expected = read_json(dir.join(&filename))?;
             let data = read_json(self.out.join(filename))?;

@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Once;
 
+pub(super) const DIALOG: &str = "preview-dialog";
+
 pub(crate) fn load_fonts() {
     static LOAD: Once = Once::new();
     LOAD.call_once(|| {
@@ -72,6 +74,8 @@ pub(crate) struct Geometry {
     scrolled: bool,
     measurements: HashMap<String, VecDeque<Size>>,
     warnings: Vec<Value>,
+    foreground: (usize, usize, usize),
+    container: Option<Rectangle>,
 }
 
 fn rect(b: Rectangle) -> [f32; 4] {
@@ -145,8 +149,15 @@ impl Geometry {
     }
 
     pub(crate) fn json(&self) -> Value {
-        let texts: Vec<_> = self
-            .labels
+        self.json_from((0, 0, 0))
+    }
+
+    pub(crate) fn foreground_json(&self) -> Option<Value> {
+        (self.foreground != (0, 0, 0)).then(|| self.json_from(self.foreground))
+    }
+
+    fn json_from(&self, (labels, scrolls, warnings): (usize, usize, usize)) -> Value {
+        let texts: Vec<_> = self.labels[labels..]
             .iter()
             .filter_map(|l| Some(json!({"text": l.text, "bounds": rect(l.bounds), "visible": rect(l.visible?)})))
             .collect();
@@ -155,7 +166,7 @@ impl Geometry {
             .iter()
             .map(|&(search, b)| json!({"search": search, "visible": rect(b)}))
             .collect();
-        json!({"texts": texts, "inputs": inputs, "scrolls": self.scrolls, "warnings": self.warnings})
+        json!({"texts": texts, "inputs": inputs, "scrolls": &self.scrolls[scrolls..], "warnings": &self.warnings[warnings..]})
     }
 }
 
@@ -215,6 +226,13 @@ impl Operation for Geometry {
             visible,
         });
     }
+
+    fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+        if id == Some(&Id::new(DIALOG)) {
+            self.foreground = (self.labels.len(), self.scrolls.len(), self.warnings.len());
+        }
+        self.container = Some(bounds - self.viewport.offset);
+    }
 }
 
 #[test]
@@ -260,6 +278,24 @@ fn a_narrow_button_reports_the_actual_paragraph_overflow() {
         widget.operate(&mut tree, Layout::new(&node), &renderer, &mut geometry);
         assert_eq!(geometry.warnings.len(), expected, "{}", geometry.json());
     }
+}
+
+#[test]
+fn a_dialog_excludes_background_geometry_from_the_layout_check() {
+    let mut geometry = Geometry::default();
+    let bounds = Rectangle::with_size(Size::new(80.0, 20.0));
+    geometry.text(None, bounds, "Behind");
+    geometry.warnings.push(json!({"text":"Behind"}));
+    geometry.scrolls.push(json!({"offscreen":true}));
+    assert!(geometry.foreground_json().is_none());
+    geometry.container(Some(&Id::new(DIALOG)), bounds);
+    geometry.text(None, bounds, "In front");
+    let front = geometry.foreground_json().unwrap();
+    assert_eq!(front["texts"].as_array().unwrap().len(), 1);
+    assert_eq!(front["texts"][0]["text"], "In front");
+    assert_eq!(front["warnings"], json!([]));
+    assert_eq!(front["scrolls"], json!([]));
+    assert_eq!(geometry.json()["texts"].as_array().unwrap().len(), 2);
 }
 
 #[test]

@@ -73,6 +73,21 @@ To exercise the error path, use `--scenario missing-button`, `--scenario blocked
 
 The matrix renders nine desktop views in English, Simplified Chinese, Japanese and Russian at 1180×780 and 860×560, both themes and 100% and 150% scale. That produces 288 images. Windows adds 16 setup images at 480×360 for a total of 304. Use the same fonts as the desktop app for Chinese and Japanese, including Noto Sans CJK SC and JP on Linux. CI checks the JSON response and language switching on Windows. Select `gui_matrix` when running CI manually to download the full set from the workflow artifacts.
 
+### Layout Doctor
+
+```sh
+cargo xtask gui-preview --screen card --locale en --doctor --json
+cargo xtask gui-preview --scenario all --matrix --doctor --json
+```
+
+`--doctor` writes `doctor.json` and an annotated PNG for each frame with findings. In the JSON response,
+read `doctor.issues` for the count and `doctor.frames` for the text, rectangles and image paths.
+Orange marks a paragraph larger than its box, pink marks intersecting visible labels and blue marks
+text crossing the window edge. Normal scrolling and labels behind an open dialog are excluded.
+Inspect the marked frames before changing the layout. Bounds can include empty space.
+Add `--fail-on-issues` to exit nonzero after writing the full report. The optional Windows matrix
+includes these reports in its artifacts.
+
 ## Comments
 
 Rust and CSS files have no comments, with the exceptions below. Agents and people copy what a codebase already does, so one comment that excuses a workaround becomes many, and nobody updates them when the code changes. When code needs explaining, change the code: a better name, a smaller function, a type or a test.

@@ -90,6 +90,16 @@ fn frame(out: &Path, name: &str) -> Value {
     })
 }
 
+fn attach_doctor(out: &Path, report: &mut Value) -> Result<(), String> {
+    let path = out.join("doctor.json");
+    if path.is_file() {
+        let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        report["doctor"] = serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        report["doctor_report"] = json!(path);
+    }
+    Ok(())
+}
+
 fn success(out: &Path, mut report: Value) -> Result<Value, String> {
     let Some(names) = report.get("frames") else {
         return Ok(report);
@@ -100,6 +110,7 @@ fn success(out: &Path, mut report: Value) -> Result<Value, String> {
     }
     let last = frames.last().ok_or("GUI preview produced no frames")?;
     report["ok"] = json!(true);
+    attach_doctor(out, &mut report)?;
     report["directory"] = json!(out);
     report["events"] = json!(out.join("events.jsonl"));
     report["png"] = last["png"].clone();
@@ -130,6 +141,9 @@ fn failure(out: Option<&Path>, error: &str) -> Value {
                 report["metadata"] = paths["metadata"].clone();
             }
         }
+    }
+    if let Err(e) = attach_doctor(out, &mut report) {
+        report["doctor_error"] = json!(e);
     }
     report
 }
@@ -196,6 +210,24 @@ mod tests {
         assert_eq!(report["png"], json!(out.join("after.png")));
         assert_eq!(report["metadata"], report["frames"][1]["metadata"]);
         assert!(success(&out, json!({"frames":[]})).is_err());
+    }
+
+    #[test]
+    fn layout_report_is_returned_even_when_issues_fail_the_run() {
+        let out = std::env::temp_dir().join(format!("preview-doctor-{}", std::process::id()));
+        fs::create_dir(&out).unwrap();
+        let path = out.join("doctor.json");
+        let data = json!({"issues":1,"frames":[{"name":"settings","issues":[{"kind":"text-overflow"}]}]});
+        fs::write(&path, data.to_string()).unwrap();
+        let pass = success(&out, json!({"frames":["settings"]})).unwrap();
+        let fail = failure(Some(&out), "layout issue");
+        assert_eq!(pass["doctor_report"], json!(path));
+        assert_eq!(pass["doctor"], data);
+        assert_eq!(fail["doctor"], data);
+        assert_eq!(fail["ok"], false);
+        assert_eq!(fail["error"], "layout issue");
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(out).unwrap();
     }
 
     #[test]

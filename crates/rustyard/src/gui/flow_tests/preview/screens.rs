@@ -69,6 +69,7 @@ pub(super) fn catalog(index: &Index) -> Value {
         "ok":true,
         "screens":Screen::value_variants().iter().map(|s|s.name()).collect::<Vec<_>>(),
         "locales":Locale::ALL.map(|l|l.code()),
+        "doctor":["--doctor","--fail-on-issues"],
         "themes":["light","dark"],
         "steps":["click:LABEL","at:X,Y","scroll:PIXELS","back","cancel"],
         "examples":["--screen settings --locale ru","--screen card --app ripgrep --step scroll:500","--screen search --query editor","--screen batch --step cancel"],
