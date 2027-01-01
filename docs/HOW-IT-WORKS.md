@@ -92,6 +92,12 @@ In Discover, open a pack for Terminal, Git, Python or web APIs. Deselect any too
 
 The [pack list](../crates/rustyard/assets/developer-packs.json) contains registry IDs. Each app still uses the normal installation and verification rules.
 
+## Installation basket
+
+Use the basket icon on a catalog card or **Add to basket** on an app page. Open **Basket** in the sidebar to review your selection, remove apps or clear the basket. The selection lasts until Rustyard closes.
+
+Choose **Review selection** to see a single installation plan. Rustyard skips installed and unavailable apps and keeps your existing command names. Even verified downloads need confirmation. Cancelling leaves your selection intact. Successful installations leave the basket, and failed ones stay for another attempt.
+
 ## Installation methods
 
 | Source | What Rustyard does | Update | Uninstall |

@@ -238,6 +238,13 @@ impl Rustyard {
                 left: 0.0,
             }),
             scrolled(pages).height(FILL),
+            (!self.basket.is_empty() || self.page == Page::Basket).then(|| link(
+                pixels::BASKET,
+                t.basket_title(),
+                on_page(Page::Basket),
+                Message::Nav(Page::Basket),
+                count(self.basket.len()),
+            )),
             link(
                 pixels::COG,
                 t.sidebar_settings(),

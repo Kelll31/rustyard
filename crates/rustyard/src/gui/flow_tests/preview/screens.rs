@@ -8,6 +8,7 @@ pub(super) enum Screen {
     Search,
     Empty,
     Card,
+    Basket,
     Settings,
     Apps,
     PathConflicts,
@@ -30,6 +31,7 @@ impl Screen {
             Self::Search => "search",
             Self::Empty => "empty",
             Self::Card => "card",
+            Self::Basket => "basket",
             Self::Settings => "settings",
             Self::Apps => "apps",
             Self::PathConflicts => "path-conflicts",
@@ -59,6 +61,7 @@ impl Screen {
             Page::Discover if app.query.is_empty() => Self::Discover,
             Page::Discover if app.found(1).0 == 0 => Self::Empty,
             Page::Discover => Self::Search,
+            Page::Basket => Self::Basket,
             Page::Browse | Page::Language => Self::Browse,
             Page::Apps if matches!(app.path_check, library::PathCheck::Done(Ok(ref report)) if !report.conflicts.is_empty()) => {
                 Self::PathConflicts
@@ -95,6 +98,13 @@ impl Run {
                 app.receipts = ["ripgrep", "bat", "uv"].map(|id| receipt(id, &[])).into();
             }
             Screen::Browse => self.send(app, Message::Nav(Page::Browse))?,
+            Screen::Basket => {
+                for id in ["ripgrep", "bat", "uv"] {
+                    self.send(app, Message::SetBasket(id.into(), true))?;
+                }
+                app.receipts.push(receipt("bat", &[]));
+                self.send(app, Message::Nav(Page::Basket))?;
+            }
             Screen::Settings => self.send(app, Message::Nav(Page::Settings))?,
             Screen::Port => self.send(app, Message::Nav(Page::Port))?,
             Screen::Search | Screen::Empty => {
@@ -305,6 +315,36 @@ fn keyboard_shortcuts_keep_the_search_cursor_and_ignore_typing_behind_the_guide(
     assert!(app.dialog.is_none());
     run.type_text(&mut app, at, "!")?;
     assert_eq!(app.query, "gre!p");
+    Ok(())
+}
+
+#[test]
+fn basket_preview_adds_from_details_reviews_cancels_and_clears() -> Result<(), String> {
+    let (home, app) = opened("basket-preview");
+    fs::create_dir_all(&home.0).map_err(|e| e.to_string())?;
+    let opts = Options::try_parse_from([
+        "gui-preview",
+        "--screen",
+        "card",
+        "--locale",
+        "en",
+        "--step",
+        "click:Add to basket",
+        "--step",
+        "click:Basket",
+        "--step",
+        "click:Review selection (1)",
+        "--step",
+        "cancel",
+        "--step",
+        "click:Clear basket",
+    ])
+    .unwrap();
+    let mut run = Run::new(app.index.clone(), opts, home.0.clone())?;
+    run.single(Screen::Card)?;
+    assert_eq!(read_json(home.0.join("03-batch.json"))?["state"]["count"], 1);
+    assert_eq!(read_json(home.0.join("04-basket.json"))?["state"]["count"], 1);
+    assert_eq!(read_json(home.0.join("05-basket.json"))?["state"]["count"], 0);
     Ok(())
 }
 

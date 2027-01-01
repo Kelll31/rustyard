@@ -255,12 +255,10 @@ impl Rustyard {
         self.busy.retain(|id, s| *s != "Preparing…" || !ids.contains(id));
     }
 
-    fn pack_plan_available(&self, plan: &Plan) -> bool {
-        self.index.block(&plan.id, Some(&plan.version), plan.sha256()).is_none()
-            && self
-                .index
-                .app(&plan.id)
-                .is_some_and(|app| self.pack_status(app) == packs::Status::Available)
+    fn selection_plan_available(&self, plan: &Plan, intent: Intent) -> bool {
+        (intent != Intent::Basket || self.basket.contains(&plan.id))
+            && self.index.block(&plan.id, Some(&plan.version), plan.sha256()).is_none()
+            && self.selection_status(self.index.app(&plan.id)) == packs::Status::Available
     }
 
     fn ask(&mut self, dialog: Dialog) -> Task<Message> {
@@ -678,6 +676,20 @@ impl Rustyard {
                 self.detail = None;
                 return scroll_to(self.list_offset);
             }
+            Message::SetBasket(id, selected) => {
+                if !selected {
+                    self.basket.remove(&id);
+                } else if self.selection_status(self.index.app(&id)) == packs::Status::Available {
+                    self.basket.insert(id);
+                }
+            }
+            Message::ClearBasket => self.basket.clear(),
+            Message::ReviewBasket => {
+                let ids = self.basket_ids();
+                if !ids.is_empty() {
+                    return self.update(Message::Install(ids, Intent::Basket));
+                }
+            }
             Message::ToggleTech => self.show_tech = !self.show_tech,
             Message::Planned(id, plan) => {
                 self.plans.insert(id, plan);
@@ -782,7 +794,7 @@ impl Rustyard {
                 let mut errors = Vec::new();
                 for p in plans {
                     match p {
-                        Ok(p) if intent == Intent::Pack && p.adopts() => {
+                        Ok(p) if intent.is_selection() && p.adopts() => {
                             if self.config.use_package_managers && self.receipt(&p.id).is_none() {
                                 self.plans.insert(p.id.clone(), Ok(p));
                             }
@@ -792,8 +804,8 @@ impl Rustyard {
                     }
                 }
                 self.planned(&ids);
-                if intent == Intent::Pack {
-                    ok.retain(|p| self.pack_plan_available(p));
+                if intent.is_selection() {
+                    ok.retain(|p| self.selection_plan_available(p, intent));
                     if ok.is_empty() && errors.is_empty() {
                         self.notify(self.t().pack_nothing_to_install(), false);
                     }
@@ -813,7 +825,7 @@ impl Rustyard {
                         })
                         .collect();
                     let replace = intent == Intent::Replace && rows.iter().any(takeover::Row::open);
-                    if intent != Intent::Pack
+                    if !intent.is_selection()
                         && let Some((add_path, takeovers)) = self.no_questions(&ok, &rows, replace, blocked.as_deref())
                     {
                         return self.run_plans(ok, intent == Intent::Update, add_path, takeovers, false);
@@ -849,8 +861,8 @@ impl Rustyard {
                     choices,
                     ..
                 }) => {
-                    if intent == Intent::Pack {
-                        plans.retain(|p| self.pack_plan_available(p));
+                    if intent.is_selection() {
+                        plans.retain(|p| self.selection_plan_available(p, intent));
                         if plans.is_empty() {
                             self.notify(self.t().pack_nothing_to_install(), false);
                             return self.show_next();
@@ -932,7 +944,10 @@ impl Rustyard {
                     self.busy.remove(&id);
                     self.plans.remove(&id);
                     match r {
-                        Ok(r) => installed.push(r),
+                        Ok(r) => {
+                            self.basket.remove(&id);
+                            installed.push(r);
+                        }
                         Err(e) => {
                             let name = self.index.app(&id).map_or(id, |a| a.manifest.name.clone());
                             failed.push((name, e));

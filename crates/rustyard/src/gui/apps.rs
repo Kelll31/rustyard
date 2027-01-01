@@ -513,7 +513,10 @@ impl Rustyard {
         let meta = row![meta.width(FILL), self.action(app)]
             .spacing(8)
             .align_y(Alignment::Center);
-        let logo = self.framed(app.id(), &app.manifest.name, 46.0);
+        let logo = row![self.framed(app.id(), &app.manifest.name, 46.0), self.basket_button(app)]
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .into();
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
         let body = card_body(t, app, (&old, rel), width, logo, meta, notes);
         button(container(stack![body, card_art(app)]).clip(true))
@@ -658,7 +661,7 @@ impl Rustyard {
         if app.partial_rust() {
             name = name.push(partly_rust(t, app));
         }
-        let mut about = column![name].spacing(3);
+        let mut about = column![name.wrap().vertical_spacing(3)].spacing(3);
         if let Some(note) = self.coverage_note(app) {
             about = about.push(muted(t, note).size(13));
         }
@@ -673,6 +676,7 @@ impl Rustyard {
                 .width(FILL)
                 .clip(true),
             container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
+            self.basket_button(app),
             container(self.action(app))
                 .width(
                     if matches!(
@@ -985,9 +989,13 @@ impl Rustyard {
             .width(FILL);
         button(
             column![
-                row![self.framed(app.id(), &app.manifest.name, 56.0), info]
-                    .spacing(14)
-                    .align_y(Alignment::Start),
+                row![
+                    self.framed(app.id(), &app.manifest.name, 56.0),
+                    info,
+                    self.basket_button(app)
+                ]
+                .spacing(14)
+                .align_y(Alignment::Start),
                 row![container(meta).width(FILL).clip(true), self.action(app)]
                     .spacing(8)
                     .align_y(Alignment::Center),
@@ -1505,6 +1513,7 @@ impl Rustyard {
                 .section(&self.section)
                 .map_or_else(|| t.beyond_title().to_string(), |s| s.language.clone()),
             Page::Apps => t.sidebar_my_apps().to_string(),
+            Page::Basket => t.basket_title().to_string(),
             Page::Oxidize => self.oxidize_label().to_string(),
             Page::Settings => t.sidebar_settings().to_string(),
             Page::Port => t.port_title().to_string(),
@@ -1653,6 +1662,9 @@ impl Rustyard {
                         .into(),
                 );
             }
+        }
+        if let Some((label, action)) = self.basket_action(app) {
+            out.push(wide(t, label, style::secondary).on_press(action).into());
         }
         if let Some(h) = &app.meta.homepage {
             out.push(

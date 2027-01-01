@@ -9,6 +9,7 @@ fn state(app: &Rustyard, screen: &str) -> Value {
         "recommendations" => app.missing_tools().len(),
         "search" | "empty" => app.found(1).0,
         "card" => usize::from(app.detail.is_some()),
+        "basket" => app.basket.len(),
         "updates" => app.pending.len(),
         "intro" => 0,
         "batch" | "replace" => match &app.dialog {
@@ -163,6 +164,13 @@ impl Run {
             Message::SetTheme(_) => "SetTheme",
             Message::PauseAutoUpdates(_) if app.config.auto_update.is_empty() => "PauseAutoUpdates",
             Message::Back => "Back",
+            Message::SetBasket(..) => "SetBasket",
+            Message::ClearBasket => "ClearBasket",
+            Message::ReviewBasket => {
+                let ids = app.basket_ids();
+                let plans = ids.iter().map(|id| Ok(plan(id, Format::Zip))).collect();
+                return self.send(app, Message::PlansReady(ids, plans, Intent::Basket, None));
+            }
             Message::ToggleShortcuts => "ToggleShortcuts",
             Message::Escape => "Escape",
             Message::ToggleTech => "ToggleTech",

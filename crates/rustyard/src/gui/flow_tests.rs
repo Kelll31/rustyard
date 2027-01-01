@@ -1,3 +1,4 @@
+mod basket_tests;
 pub(super) mod preview;
 
 use super::*;
