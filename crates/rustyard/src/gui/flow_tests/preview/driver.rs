@@ -60,7 +60,13 @@ impl Run {
         size: Size,
         scale: f32,
     ) -> Result<(), String> {
-        self.frame(app.view(), app.theme(), name, size, scale, state(app, screen))
+        let mut state = state(app, screen);
+        if let Some(source) = &self.manifest
+            && state["card"] == source["id"]
+        {
+            state["manifest"] = source.clone();
+        }
+        self.frame(app.view(), app.theme(), name, size, scale, state)
     }
 
     pub(super) fn frame<M>(

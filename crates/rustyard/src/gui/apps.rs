@@ -1529,7 +1529,7 @@ impl Rustyard {
         )
         .gap(6);
         let mut trail = row![back].spacing(12).align_y(Alignment::Center);
-        if let Some(app) = self.index.app(id) {
+        if let Some(app) = self.detail_entry(id) {
             let mut path = row![].spacing(8).align_y(Alignment::Center);
             if let Some(section) = self.index.section(&section_id(app.language())) {
                 path = path
@@ -1550,7 +1550,13 @@ impl Rustyard {
                     )
                     .push(faint(t, "/").size(14));
             }
-            trail = trail.push(path.push(muted(t, app.manifest.name.clone()).size(14)));
+            trail = trail.push(
+                path.push(
+                    muted(t, app.manifest.name.clone())
+                        .size(14)
+                        .wrapping(text::Wrapping::WordOrGlyph),
+                ),
+            );
         }
         Some(
             container(container(trail).width(FILL).max_width(PAGE_WIDTH))
@@ -1664,12 +1670,22 @@ impl Rustyard {
         out
     }
 
+    fn detail_entry(&self, id: &str) -> Option<&App> {
+        #[cfg(test)]
+        if let Some(draft) = self.local_manifest.as_deref().filter(|app| app.id() == id) {
+            return Some(draft);
+        }
+        self.index.app(id)
+    }
+
     pub(super) fn detail_view(&self, id: &str) -> Element<'_, Message> {
         let t = self.t();
         let locale = self.locale();
-        let Some(app) = self.index.app(id) else {
+        let Some(app) = self.detail_entry(id) else {
             return muted(t, t.apps_no_longer_in_registry()).into();
         };
+        #[cfg(test)]
+        let draft = self.local_manifest.as_deref().is_some_and(|entry| entry.id() == id);
         let receipt = self.receipt(id);
 
         let mut chips = row![].spacing(6).align_y(Alignment::Center);
@@ -1708,11 +1724,14 @@ impl Rustyard {
             text(app.manifest.name.clone())
                 .size(40)
                 .font(t.semibold_font())
+                .wrapping(text::Wrapping::WordOrGlyph)
                 .line_height(1.1)
                 .style(|t: &Theme| text::Style {
                     color: Some(style::heading(t)),
                 }),
-            muted(t, app.description()).size(16),
+            muted(t, app.description())
+                .size(16)
+                .wrapping(text::Wrapping::WordOrGlyph),
             chips.wrap().vertical_spacing(6),
         ]
         .spacing(8)
@@ -1745,7 +1764,10 @@ impl Rustyard {
             for p in &g.points {
                 known = known.push(notice_text(t, format!("\u{2022} {}", p.sentence())));
             }
-            notices.push(notice(known.push(muted(t, g.from()).size(13)), Tone::Neutral));
+            let origin = Some(muted(t, g.from()).size(13));
+            #[cfg(test)]
+            let origin = origin.filter(|_| !draft);
+            notices.push(notice(known.push(origin), Tone::Neutral));
         }
         for fix in app.fixes() {
             notices.push(notice(
@@ -1863,6 +1885,19 @@ impl Rustyard {
         } else {
             (self.callout(app), Some(replaces))
         };
+        let notices = (!notices.is_empty()).then(|| Column::with_children(notices).spacing(10));
+        #[cfg(test)]
+        if draft {
+            return column![
+                header,
+                self.action_card(app, self.manifest_summary(app)),
+                notices,
+                answer,
+                replaces,
+            ]
+            .spacing(24)
+            .into();
+        }
         let main = column![replaces, features(t, &self.index, app), installs]
             .spacing(28)
             .width(FILL);
@@ -1882,7 +1917,7 @@ impl Rustyard {
         column![
             header,
             actions,
-            (!notices.is_empty()).then(|| Column::with_children(notices).spacing(10)),
+            notices,
             answer,
             self.stats(app, stack_columns),
             body,

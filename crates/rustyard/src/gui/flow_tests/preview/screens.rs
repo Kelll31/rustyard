@@ -82,6 +82,7 @@ pub(super) fn catalog(index: &Index) -> Value {
         "themes":["light","dark"],
         "steps":["click:LABEL","at:X,Y","scroll:PIXELS","f1","escape","back","cancel"],
         "capture":["--capture LABEL","--occurrence 1","--parent 1","--padding 6"],
+        "manifest":["--screen card --manifest registry/apps/ripgrep.toml --doctor"],
         "examples":["--screen settings --locale ru","--screen card --app ripgrep --step scroll:500","--screen search --query editor","--screen batch --step cancel"],
         "apps":index.every_app().map(|a|a.id()).collect::<Vec<_>>()
     })
@@ -193,6 +194,9 @@ impl Run {
         if self.opts.app.is_some() && screen != Screen::Card {
             return Err("--app requires --screen card".into());
         }
+        if self.opts.manifest.is_some() && screen != Screen::Card {
+            return Err("--manifest requires --screen card".into());
+        }
         if self.opts.query.is_some() && screen != Screen::Search {
             return Err("--query requires --screen search".into());
         }
@@ -204,7 +208,13 @@ impl Run {
             return self.setup_frame(self.opts.system, self.opts.theme, screen.name(), self.opts.scale);
         }
         let mut app = self.app(self.opts.system, self.opts.theme, self.opts.size);
-        self.prepare(&mut app, screen)?;
+        if let Some(path) = self.opts.manifest.as_deref() {
+            let source = manifest::prepare(&mut app, path)?;
+            self.log(json!({"manifest":source}))?;
+            self.manifest = Some(source);
+        } else {
+            self.prepare(&mut app, screen)?;
+        }
         self.step(&app, Screen::current(&app).name(), screen.name())?;
         for (i, step) in std::mem::take(&mut self.opts.step).iter().enumerate() {
             self.log(json!({"step":step}))?;
