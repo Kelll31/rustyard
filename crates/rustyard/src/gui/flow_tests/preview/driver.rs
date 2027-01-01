@@ -17,6 +17,11 @@ fn state(app: &Rustyard, screen: &str) -> Value {
             _ => 0,
         },
         "apps" | "path-conflicts" => app.installed_shown().len(),
+        "history" => app
+            .history
+            .as_ref()
+            .and_then(|entries| entries.as_ref().ok())
+            .map_or(0, Vec::len),
         "oxidize" => app.visible_programs().count(),
         "port" => 0,
         "browse" => app.browsed().0.len(),
@@ -25,6 +30,33 @@ fn state(app: &Rustyard, screen: &str) -> Value {
     json!({"screen":screen,"language":app.config.language,"locale":app.locale().code(),
         "system":app.system_locale.code(),"query":app.query,"card":app.detail,
         "count":count,"catalog":app.index.generated_at})
+}
+
+fn preview_history() -> Vec<install::activity::Entry> {
+    use install::activity::{Entry, Operation, Outcome};
+    [
+        (
+            "ripgrep",
+            Operation::AutomaticUpdate,
+            Some("14.1.0"),
+            Some("14.1.1"),
+            Outcome::Done,
+        ),
+        ("bat", Operation::Install, None, Some("0.25.0"), Outcome::Done),
+        ("fd", Operation::Update, Some("10.2.0"), None, Outcome::DownloadFailed),
+        ("eza", Operation::Remove, Some("0.20.2"), None, Outcome::Done),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (id, operation, before, after, outcome))| Entry {
+        at: 1_779_883_200 - i as u64 * 32_820,
+        id: id.into(),
+        operation,
+        before: before.map(String::from),
+        after: after.map(String::from),
+        outcome,
+    })
+    .collect()
 }
 
 fn preview_sizes(receipts: &[Receipt]) -> install::storage::Sizes {
@@ -194,8 +226,37 @@ impl Run {
             Message::IncludeUnknown(_) => "IncludeUnknown",
             Message::Query(_) => "Query",
             Message::HideSuggestions => "HideSuggestions",
+            Message::ToggleProject => {
+                self.log(json!({"source":source,"message":"ToggleProject"}))?;
+                let task = app.update(message);
+                app.enter_project_path("/fixtures/project".to_owned());
+                return self.drain(app, task);
+            }
+            Message::ProjectPath(path) if path.is_empty() => "ProjectPath",
+            Message::CheckProject => {
+                let (request, _) = app.start_project_check().ok_or("no project to check")?;
+                self.log(json!({"source":source,"message":"CheckProject"}))?;
+                return self.send(app, Message::ProjectChecked(request, Some(project::fixture())));
+            }
+            Message::ProjectChecked(..) if source == "fixture" => "ProjectChecked",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
+            Message::ShowHistory => {
+                let entries = if self.history_cleared {
+                    Vec::new()
+                } else {
+                    preview_history()
+                };
+                app.history = Some(Ok(entries));
+                return self.log(json!({"source":source,"message":"ShowHistory"}));
+            }
+            Message::AskClearHistory => "AskClearHistory",
+            Message::Confirm if matches!(app.dialog, Some(Dialog::ClearHistory)) => {
+                self.history_cleared = true;
+                app.history = Some(Ok(Vec::new()));
+                app.dialog = None;
+                return self.log(json!({"source":source,"message":"ClearHistory"}));
+            }
             Message::MeasureStorage => {
                 let request = app.storage.start().ok_or("already measuring")?;
                 let sizes = preview_sizes(&app.receipts);

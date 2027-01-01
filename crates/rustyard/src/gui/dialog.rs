@@ -214,6 +214,13 @@ impl Rustyard {
         let locale = self.locale();
         match d {
             Dialog::Shortcuts => self.shortcuts(),
+            Dialog::ClearHistory => column![
+                text(t.library_history_confirm()).size(20).font(t.semibold_font()),
+                muted(t, t.library_history_confirm_body()).size(14),
+                self.buttons(t.library_history_clear(), true),
+            ]
+            .spacing(14)
+            .into(),
             Dialog::Install {
                 plans,
                 intent,

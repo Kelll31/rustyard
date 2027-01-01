@@ -90,6 +90,8 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 
 In Discover, open a pack for Terminal, Git, Python or web APIs. Deselect any tools you do not want and choose **Review selection**. Rustyard skips tools it already manages or has detected on your computer. It shows the installation plan before you confirm, even for verified downloads, and keeps your existing command names.
 
+Choose **From a project**, drop a local project folder or paste its full path, then choose **Check folder**. Rustyard looks for [known file names](../crates/rustyard/assets/project-tools.json) such as `uv.lock` and `ruff.toml` in that folder only. It skips subfolders and symbolic links. The check reads no file contents, runs no project code and keeps the path local to this session. Each suggestion names the file that led to it. Only missing, available tools appear. Choose **Review selection** to see the same installation plan as for a pack.
+
 The [pack list](../crates/rustyard/assets/developer-packs.json) contains registry IDs. Each app still uses the normal installation and verification rules.
 
 ## Installation basket
@@ -272,7 +274,7 @@ brew install rustyardorg/tap/rustyard-cli            # Homebrew, macOS and Linux
 
 ### For AI agents
 
-`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `oxidize`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
+`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `oxidize`, `plan_install`, `install`, `update` and `uninstall`. [Preview an installation](MCP.md#preview-an-installation) with `plan_install` before requesting any changes. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
 
 - When the client can ask the user (MCP elicitation), Rustyard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
 - It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
@@ -298,6 +300,10 @@ The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `cr
 **How new registry data reaches agents.** A registry change starts the Registry workflow, which publishes `index.json` and starts the Site workflow; that rebuilds rustyard.store, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rustyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
 
 ## Where files go
+
+Open **My apps → History** to see the last 50 app installs, updates and removals, including failed attempts. Each entry shows the time in UTC, app ID, available versions, whether the update ran automatically and the result. System installers may still need you to finish the operation. Taking over an existing app or stopping management leaves its history unchanged.
+
+The desktop app, CLI and MCP server share `activity.json` in the Rustyard data directory. It stays on this computer and omits paths, commands and error output. A busy or unavailable history file can leave gaps. **Clear history** deletes all entries after confirmation and leaves installed apps alone.
 
 In **My apps**, choose **Check sizes** to measure files installed directly by Rustyard. The total counts a file shared by hard links once, even across apps. Each app shows the size of its own files. **Largest first** sorts the list, and **Check again** refreshes the numbers. Filtering the list leaves the total for all apps in place.
 

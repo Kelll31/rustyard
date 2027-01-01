@@ -2,6 +2,13 @@ use super::*;
 
 type Takeovers = Vec<(String, Vec<String>, NameMode)>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum RunMode {
+    Automatic,
+    Quiet,
+    Watch,
+}
+
 impl Rustyard {
     pub(super) fn run_plans(
         &mut self,
@@ -9,7 +16,7 @@ impl Rustyard {
         update: bool,
         add_path: bool,
         takeovers: Takeovers,
-        watch: bool,
+        mode: RunMode,
     ) -> Task<Message> {
         let t = self.t();
         #[cfg(test)]
@@ -42,7 +49,7 @@ impl Rustyard {
         }
         self.runs += 1;
         let run = self.runs;
-        if watch {
+        if mode == RunMode::Watch {
             let apps: Vec<(String, String)> = jobs.iter().map(|(p, ..)| (p.id.clone(), p.name.clone())).collect();
             let replacing = jobs.iter().all(|(.., t)| t.is_some());
             self.run = Some(Run::new(run, update, replacing, &apps));
@@ -67,7 +74,7 @@ impl Rustyard {
             let plans: Vec<&Plan> = jobs.iter().map(|(p, ..)| p).collect();
             install::fetch_ahead(&plans, &paths, report, |i, download| {
                 let (plan, app, takeover) = &jobs[i];
-                let r = download.and_then(|d| {
+                let r = install::activity::after_fetch(&paths, plan, mode == RunMode::Automatic, download, |d| {
                     install::complete(plan, app, &host, &paths, d, install::Console::Watched, &mut report(i))
                 });
                 let (mut r, note) = match r {
@@ -293,8 +300,12 @@ impl Rustyard {
             Message::Onboard(walk.way_out())
         } else if self.detail.is_some() {
             Message::Back
+        } else if self.page == Page::Apps && self.history.is_some() {
+            Message::Nav(Page::Apps)
         } else if self.features_open {
             Message::ToggleFeatures
+        } else if self.features_an_app() && self.project_open() {
+            Message::ToggleProject
         } else {
             return Task::none();
         };
@@ -305,6 +316,7 @@ impl Rustyard {
         self.busy.remove(id);
         self.plans.remove(id);
         self.storage.invalidate();
+        self.refresh_history();
         self.receipts = receipts::load_all(&self.paths);
         self.refresh_updates();
         match res {
@@ -456,6 +468,7 @@ impl Rustyard {
         match message {
             Message::Nav(p) => {
                 self.language_menu = None;
+                self.history = None;
                 self.page = p;
                 self.shown = PAGE;
                 self.detail = None;
@@ -591,7 +604,7 @@ impl Rustyard {
                     self.notify(parts.join(" "), !errors.is_empty());
                 }
                 if !ready.is_empty() {
-                    return self.run_plans(ready, true, false, Vec::new(), false);
+                    return self.run_plans(ready, true, false, Vec::new(), RunMode::Automatic);
                 }
             }
             Message::Query(q) => {
@@ -605,6 +618,18 @@ impl Rustyard {
                 return to_top();
             }
             Message::FilterInstalled(q) => self.installed_query = q,
+            Message::ShowHistory => {
+                self.history = Some(install::activity::read(&self.paths));
+                return to_top();
+            }
+            Message::AskClearHistory => return self.ask(Dialog::ClearHistory),
+            Message::HistoryCleared(ok) => {
+                self.refresh_history();
+                if !ok {
+                    self.notify(self.t().library_history_clear_failed(), true);
+                }
+                return self.show_next();
+            }
             Message::MeasureStorage => {
                 if let Some(request) = self.storage.start() {
                     let paths = self.paths.clone();
@@ -828,7 +853,7 @@ impl Rustyard {
                     if !intent.is_selection()
                         && let Some((add_path, takeovers)) = self.no_questions(&ok, &rows, replace, blocked.as_deref())
                     {
-                        return self.run_plans(ok, intent == Intent::Update, add_path, takeovers, false);
+                        return self.run_plans(ok, intent == Intent::Update, add_path, takeovers, RunMode::Quiet);
                     }
                     let mut choices = replace.then(|| Choices::new(rows));
                     if let (Some(c), [_]) = (&mut choices, ok.as_slice()) {
@@ -854,6 +879,15 @@ impl Rustyard {
             }
             Message::Confirm => match self.dialog.take() {
                 Some(Dialog::Shortcuts) => return self.show_next(),
+                Some(Dialog::ClearHistory) => {
+                    #[cfg(test)]
+                    flow_tests::preview::require_live("clearing app history");
+                    let paths = self.paths.clone();
+                    return work(
+                        move || install::activity::clear(&paths).is_ok(),
+                        Message::HistoryCleared,
+                    );
+                }
                 Some(Dialog::Install {
                     mut plans,
                     intent,
@@ -869,7 +903,7 @@ impl Rustyard {
                         }
                     }
                     let takeovers = choices.map(|c| c.takeovers()).unwrap_or_default();
-                    return self.run_plans(plans, intent == Intent::Update, add_path, takeovers, true);
+                    return self.run_plans(plans, intent == Intent::Update, add_path, takeovers, RunMode::Watch);
                 }
                 Some(Dialog::Replace { choices, .. }) => {
                     let Some((id, names, mode)) = choices.takeovers().into_iter().next() else {
@@ -966,6 +1000,7 @@ impl Rustyard {
                     line = t.actions_now_manages(&r.name);
                 }
                 self.storage.invalidate();
+                self.refresh_history();
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);
@@ -1137,6 +1172,10 @@ impl Rustyard {
                 self.walk_scanned();
             }
             Message::HideSuggestions => self.suggestions_hidden = true,
+            Message::ToggleProject => return self.toggle_project(),
+            Message::ProjectPath(path) => self.enter_project_path(path),
+            Message::CheckProject => return self.check_project(),
+            Message::ProjectChecked(request, found) => self.project_checked(request, found),
             Message::HideProgram(id) => {
                 self.config.hidden_programs.insert(id);
                 self.keep_visible_picks();

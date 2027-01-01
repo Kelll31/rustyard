@@ -11,6 +11,7 @@ pub(super) enum Screen {
     Basket,
     Settings,
     Apps,
+    History,
     PathConflicts,
     Updates,
     Oxidize,
@@ -34,6 +35,7 @@ impl Screen {
             Self::Basket => "basket",
             Self::Settings => "settings",
             Self::Apps => "apps",
+            Self::History => "history",
             Self::PathConflicts => "path-conflicts",
             Self::Updates => "updates",
             Self::Oxidize => "oxidize",
@@ -63,6 +65,7 @@ impl Screen {
             Page::Discover => Self::Search,
             Page::Basket => Self::Basket,
             Page::Browse | Page::Language => Self::Browse,
+            Page::Apps if app.history.is_some() => Self::History,
             Page::Apps if matches!(app.path_check, library::PathCheck::Done(Ok(ref report)) if !report.conflicts.is_empty()) => {
                 Self::PathConflicts
             }
@@ -127,6 +130,10 @@ impl Run {
                     return Err(format!("unknown app {id:?}, use --list to find a bundled ID"));
                 }
                 self.send(app, Message::Open(id.into()))?;
+            }
+            Screen::History => {
+                self.send(app, Message::Nav(Page::Apps))?;
+                self.send(app, Message::ShowHistory)?;
             }
             Screen::PathConflicts => {
                 self.send(app, Message::Nav(Page::Apps))?;

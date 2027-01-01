@@ -324,6 +324,9 @@ impl Rustyard {
 
     pub(super) fn installed<'a>(&'a self) -> Element<'a, Message> {
         let t = self.t();
+        if let Some(entries) = &self.history {
+            return history::view(t, entries);
+        }
         let sub = match self.receipts.len() {
             0 => t.library_sub_none().to_string(),
             1 => t.library_sub_one().to_string(),
@@ -348,8 +351,17 @@ impl Rustyard {
         } else {
             760.0
         };
-        let compact = self.page_width() < row_width;
-        let title = heading(t, t.sidebar_my_apps(), sub);
+        let compact = self.page_width() < row_width + 100.0;
+        let title = column![
+            row![
+                title(t, t.sidebar_my_apps()),
+                small(t, t.library_history(), style::secondary).on_press(Message::ShowHistory),
+            ]
+            .spacing(16)
+            .align_y(Alignment::Center),
+            muted(t, sub).size(14.5),
+        ]
+        .spacing(6);
         let mut tools = row![check].spacing(10).align_y(Alignment::End);
         let (unmanaged_count, unmanaged) = self.unmanaged_apps();
         let total = self.receipts.len() + unmanaged_count;
