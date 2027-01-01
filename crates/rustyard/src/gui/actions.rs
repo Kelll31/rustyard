@@ -297,6 +297,8 @@ impl Rustyard {
             Message::Back
         } else if self.features_open {
             Message::ToggleFeatures
+        } else if self.features_an_app() && self.project_open() {
+            Message::ToggleProject
         } else {
             return Task::none();
         };
@@ -1122,6 +1124,10 @@ impl Rustyard {
                 self.walk_scanned();
             }
             Message::HideSuggestions => self.suggestions_hidden = true,
+            Message::ToggleProject => return self.toggle_project(),
+            Message::ProjectPath(path) => self.enter_project_path(path),
+            Message::CheckProject => return self.check_project(),
+            Message::ProjectChecked(request, found) => self.project_checked(request, found),
             Message::HideProgram(id) => {
                 self.config.hidden_programs.insert(id);
                 self.keep_visible_picks();

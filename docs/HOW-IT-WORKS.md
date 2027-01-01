@@ -90,6 +90,8 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 
 In Discover, open a pack for Terminal, Git, Python or web APIs. Deselect any tools you do not want and choose **Review selection**. Rustyard skips tools it already manages or has detected on your computer. It shows the installation plan before you confirm, even for verified downloads, and keeps your existing command names.
 
+Choose **From a project**, drop a local project folder or paste its full path, then choose **Check folder**. Rustyard looks for [known file names](../crates/rustyard/assets/project-tools.json) such as `uv.lock` and `ruff.toml` in that folder only. It skips subfolders and symbolic links. The check reads no file contents, runs no project code and keeps the path local to this session. Each suggestion names the file that led to it. Only missing, available tools appear. Choose **Review selection** to see the same installation plan as for a pack.
+
 The [pack list](../crates/rustyard/assets/developer-packs.json) contains registry IDs. Each app still uses the normal installation and verification rules.
 
 ## Installation methods

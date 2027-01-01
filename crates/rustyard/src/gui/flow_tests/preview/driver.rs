@@ -186,6 +186,19 @@ impl Run {
             Message::IncludeUnknown(_) => "IncludeUnknown",
             Message::Query(_) => "Query",
             Message::HideSuggestions => "HideSuggestions",
+            Message::ToggleProject => {
+                self.log(json!({"source":source,"message":"ToggleProject"}))?;
+                let task = app.update(message);
+                app.enter_project_path("/fixtures/project".to_owned());
+                return self.drain(app, task);
+            }
+            Message::ProjectPath(path) if path.is_empty() => "ProjectPath",
+            Message::CheckProject => {
+                let (request, _) = app.start_project_check().ok_or("no project to check")?;
+                self.log(json!({"source":source,"message":"CheckProject"}))?;
+                return self.send(app, Message::ProjectChecked(request, Some(project::fixture())));
+            }
+            Message::ProjectChecked(..) if source == "fixture" => "ProjectChecked",
             Message::HideProgram(_) => "HideProgram",
             Message::ShowHiddenPrograms => "ShowHiddenPrograms",
             Message::MeasureStorage => {

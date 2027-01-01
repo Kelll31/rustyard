@@ -573,6 +573,92 @@ fn suggested_tools(app: &Rustyard) -> Vec<&str> {
 }
 
 #[test]
+fn checking_a_project_uses_only_regular_files_in_the_selected_folder() {
+    use iced::futures::{StreamExt, executor::block_on};
+    use iced_runtime::{Action, task::into_stream};
+    use std::fs;
+
+    let (home, mut app) = opened("project-folder");
+    let folder = home.0.join("Мой проект");
+    fs::create_dir_all(folder.join("deno.json")).unwrap();
+    fs::write(folder.join("deno.json/justfile"), []).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(folder.join("deno.json/justfile"), folder.join("cliff.toml")).unwrap();
+    assert!(project::check(folder.to_str().unwrap()).unwrap().is_empty());
+    for file in ["uv.toml", "uv.lock", ".ruff.toml", "justfile.bak"] {
+        fs::write(folder.join(file), [0xff]).unwrap();
+    }
+    let drop = project::dropped(
+        iced::Event::Window(iced::window::Event::FileDropped(folder)),
+        iced::event::Status::Ignored,
+        iced::window::Id::unique(),
+    )
+    .unwrap();
+    let _ = app.update(drop.clone());
+    assert!(!app.project_open());
+    let _ = app.update(Message::ToggleProject);
+    assert!(into_stream(app.update(Message::CheckProject)).is_none());
+    assert!(into_stream(app.update(drop)).is_none());
+    let mut scan = into_stream(app.update(Message::CheckProject)).unwrap();
+    assert!(into_stream(app.update(Message::CheckProject)).is_none());
+    let Some(Action::Output(done)) = block_on(scan.next()) else {
+        panic!("missing project check");
+    };
+    let Message::ProjectChecked(_, Some(files)) = &done else {
+        panic!("expected project files");
+    };
+    assert_eq!(
+        files.iter().map(|m| (m.id, m.file)).collect::<Vec<_>>(),
+        [("uv", "uv.lock"), ("ruff", ".ruff.toml")]
+    );
+    let _ = app.update(done);
+    assert_eq!(app.picked_tools(), ["uv", "ruff"]);
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+    press_escape(&mut app);
+    assert!(!app.project_open());
+}
+
+#[test]
+fn project_results_recheck_availability_and_ignore_replaced_requests() {
+    let (home, mut app) = opened("project-results");
+    std::fs::create_dir_all(&home.0).unwrap();
+    std::fs::write(home.0.join("uv.lock"), []).unwrap();
+    let path = format!("\"{}\"", home.0.display());
+    assert_eq!(project::check(&path).unwrap()[0].id, "uv");
+    assert!(project::check("relative").is_none());
+    assert!(project::check(home.0.join("uv.lock").to_str().unwrap()).is_none());
+    assert!(project::check(home.0.join("missing").to_str().unwrap()).is_none());
+    let _ = app.update(Message::ToggleProject);
+    let _ = app.update(Message::ProjectPath(path.clone()));
+    let (old, _) = app.start_project_check().unwrap();
+    let _ = app.update(Message::ShowPack(0));
+    let _ = app.update(Message::ProjectChecked(old, Some(project::fixture())));
+    assert_eq!(app.picked_tools(), ["ripgrep", "bat", "fd"]);
+    let _ = app.update(Message::ToggleProject);
+    let _ = app.update(Message::ProjectPath(path.clone()));
+    let (failed, _) = app.start_project_check().unwrap();
+    let _ = app.update(Message::ProjectChecked(failed, None));
+    assert!(app.picked_tools().is_empty());
+    assert!(app.start_project_check().is_none());
+    let _ = app.update(Message::ProjectPath(path));
+    let (request, _) = app.start_project_check().unwrap();
+    app.receipts.push(receipt("uv", &[]));
+    let _ = app.update(Message::ProjectChecked(request, Some(project::fixture())));
+    assert_eq!(app.picked_tools(), ["ruff", "just"]);
+    let _ = app.update(Message::PickTool("bat".into(), true));
+    let _ = app.update(Message::PickTool("just".into(), false));
+    assert_eq!(app.picked_tools(), ["ruff"]);
+    let _ = app.update(Message::PickTool("just".into(), true));
+    let _ = app.update(Message::Present(vec![present("ruff")]));
+    assert_eq!(app.picked_tools(), ["just"]);
+    app.plans.insert("just".into(), Err("unavailable".into()));
+    assert!(app.picked_tools().is_empty());
+    assert!(app.dialog.is_none());
+    assert_eq!(app.runs, 0);
+}
+
+#[test]
 fn suggestions_need_a_partial_pack_and_never_repeat_an_installed_tool() {
     let (_home, mut app) = opened("suggest-tools");
     assert!(app.pack_suggestions().is_none());
