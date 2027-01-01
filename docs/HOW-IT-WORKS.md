@@ -266,7 +266,7 @@ brew install rustyardorg/tap/rustyard-cli            # Homebrew, macOS and Linux
 
 ### For AI agents
 
-`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `oxidize`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
+`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `oxidize`, `plan_install`, `install`, `update` and `uninstall`. [Preview an installation](MCP.md#preview-an-installation) with `plan_install` before requesting any changes. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
 
 - When the client can ask the user (MCP elicitation), Rustyard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
 - It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
