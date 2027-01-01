@@ -103,6 +103,8 @@ The [pack list](../crates/rustyard/assets/developer-packs.json) contains registr
 | WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | Rustyard asks the same package manager to update it | Automatic |
 | cargo-binstall, Cargo | Last resort when no prebuilt download fits, and only on systems the app is made for. cargo-binstall only fetches prebuilt files; Cargo compiles from source, and the plan says so | By re-install | Automatic |
 
+Before you confirm several apps, the desktop app totals the sizes of their downloads. If a file has no listed size or a package manager will do the work, the dialog counts the unknown sizes and shows the known amount as a lower bound. Taking over an app already installed by a package manager adds no download. Installed files can take up a different amount of disk space.
+
 Rustyard never installs a package manager, and never asks you to.
 
 APT and DNF can remove other packages together with an app, when those packages need it. Rustyard asks them first, and if anything else would go, it removes nothing, names those packages and gives you the command to run yourself. DNF also cleans up dependencies that nothing needs any more, as it always does.

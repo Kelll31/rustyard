@@ -1184,6 +1184,68 @@ fn russian_switching_keeps_search_and_navigation_and_survives_restart() {
 }
 
 #[test]
+fn the_batch_dialog_counts_only_downloads_and_keeps_unknown_sizes_visible() {
+    use install::PackageJob;
+    use rustyard_core::pkgmgr::Manager;
+    let (_home, app) = opened("batch-sizes");
+    let t = app.t();
+    let renderer = visual::software_renderer();
+    let labels = |plans| {
+        let dialog = Dialog::Install {
+            plans,
+            intent: Intent::Copy,
+            add_path: false,
+            choices: None,
+            blocked: None,
+        };
+        visual::lay_out(app.dialog_view(&dialog), iced::Size::new(532., 512.), &renderer)
+            .1
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect::<Vec<_>>()
+    };
+    let download = |bytes| {
+        let mut p = plan("a", Format::Zip);
+        let Action::Download { size, .. } = &mut p.action else {
+            unreachable!()
+        };
+        *size = bytes;
+        p
+    };
+    let package = |job| Plan {
+        action: Action::Package {
+            manager: Manager::Cargo,
+            package: "b".into(),
+            job,
+        },
+        verification: Verification::PackageManager,
+        ..plan("b", Format::Zip)
+    };
+    let adopt = package(PackageJob::Adopt);
+    let known = t.dialog_download_total(t.common_mb(t.decimal(128.0)));
+    assert!(labels(vec![download(42_000_000), download(86_000_000)]).contains(&known));
+    let mixed = labels(vec![
+        download(1_999_999),
+        package(PackageJob::Install),
+        download(0),
+        adopt.clone(),
+    ]);
+    assert!(mixed.contains(&t.dialog_download_partial(t.common_mb(t.decimal(1.9)), 2)));
+    let unknown = labels(vec![download(0), package(PackageJob::Update)]);
+    assert!(unknown.contains(&t.dialog_download_unknown(2)));
+    assert!(!unknown.contains(&t.dialog_download_total(t.library_storage_bytes(0))));
+    let tiny = t.dialog_download_total(t.library_storage_bytes(7));
+    assert!(labels(vec![download(7), adopt.clone()]).contains(&tiny));
+    assert!(!labels(vec![download(7)]).contains(&tiny));
+    assert!(!labels(vec![adopt.clone(), adopt]).contains(&t.dialog_download_unknown(2)));
+    let large = u128::from(u64::MAX) * 2;
+    assert!(
+        labels(vec![download(u64::MAX), download(u64::MAX)])
+            .contains(&t.dialog_download_total(t.file_size(large, false)))
+    );
+}
+
+#[test]
 fn russian_batch_confirmation_keeps_all_twenty_one_plans() {
     let (_home, mut app) = opened("russian-batch");
     let _ = app.update(Message::SetLanguage(LanguageChoice::Ru));
@@ -1195,6 +1257,14 @@ fn russian_batch_confirmation_keeps_all_twenty_one_plans() {
     };
     assert_eq!(plans.len(), 21);
     assert!(plans.iter().map(|p| &p.id).eq(&selected));
+    let renderer = visual::software_renderer();
+    let dialog = app.dialog_view(app.dialog.as_ref().unwrap());
+    assert!(
+        visual::lay_out(dialog, iced::Size::new(532., 512.), &renderer)
+            .1
+            .iter()
+            .any(|(label, _)| label == "К загрузке · 21\u{a0}Б")
+    );
     let _ = app.view();
     let _ = app.update(Message::Cancel);
     assert!(app.dialog.is_none() && app.busy.is_empty());

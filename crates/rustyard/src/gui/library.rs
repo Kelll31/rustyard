@@ -70,12 +70,7 @@ fn storage_size(t: I18n, size: Option<&install::storage::Size>) -> String {
     let Some(s) = size.filter(|s| s.known_bytes().is_some()) else {
         return t.library_storage_unknown().into();
     };
-    let value = match s.bytes {
-        n @ 0..1_000 => t.library_storage_bytes(n),
-        n @ 1_000..1_000_000 => t.library_storage_kb(t.decimal(n as f64 / 1e3)),
-        n @ 1_000_000..1_000_000_000 => t.common_mb(t.decimal(n as f64 / 1e6)),
-        n => t.library_storage_gb(t.decimal(n as f64 / 1e9)),
-    };
+    let value = t.file_size(u128::from(s.bytes), false);
     if s.partial {
         t.library_storage_partial(value)
     } else {
