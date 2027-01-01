@@ -419,6 +419,9 @@ library_path_shell = "Shell aliases, functions and cached paths can change which
 library_path_error = "Could not finish checking PATH. {error}"
 
 needs_features = "Features"
+needs_full_support = "Full support only"
+needs_no_full_support = "No app here has confirmed full support for all selected features."
+needs_unconfirmed = "Support is unconfirmed for {count} more. Turn off the full support filter to see them."
 needs_clear_all = "Clear all"
 needs_find_feature = "Find a feature"
 needs_no_feature = "No feature by that name here."

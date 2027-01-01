@@ -6,6 +6,7 @@ pub(super) enum Screen {
     Recommendations,
     Browse,
     Search,
+    FeatureSupport,
     Empty,
     Card,
     Settings,
@@ -28,6 +29,7 @@ impl Screen {
             Self::Recommendations => "recommendations",
             Self::Browse => "browse",
             Self::Search => "search",
+            Self::FeatureSupport => "feature-support",
             Self::Empty => "empty",
             Self::Card => "card",
             Self::Settings => "settings",
@@ -57,6 +59,7 @@ impl Screen {
         match app.page {
             Page::Discover if app.query.is_empty() && !app.missing_tools().is_empty() => Self::Recommendations,
             Page::Discover if app.query.is_empty() => Self::Discover,
+            Page::Discover if !app.need.is_empty() => Self::FeatureSupport,
             Page::Discover if app.found(1).0 == 0 => Self::Empty,
             Page::Discover => Self::Search,
             Page::Browse | Page::Language => Self::Browse,
@@ -97,6 +100,11 @@ impl Run {
             Screen::Browse => self.send(app, Message::Nav(Page::Browse))?,
             Screen::Settings => self.send(app, Message::Nav(Page::Settings))?,
             Screen::Port => self.send(app, Message::Nav(Page::Port))?,
+            Screen::FeatureSupport => {
+                app.index = Arc::new(crate::cli::tests::featured());
+                self.send(app, Message::Query("editor".into()))?;
+                self.send(app, Message::Need("vim-keybindings".into()))?;
+            }
             Screen::Search | Screen::Empty => {
                 let query = if screen == Screen::Empty {
                     "hedgehog_975999"

@@ -419,6 +419,9 @@ library_path_shell = "Kabuk takma adları, işlevler ve önbellekteki yollar ça
 library_path_error = "PATH denetimi tamamlanamadı. {error}"
 
 needs_features = "Özellikler"
+needs_full_support = "Yalnızca tam destek"
+needs_no_full_support = "Seçilen tüm özellikleri tam olarak desteklediği doğrulanmış bir uygulama bulunamadı."
+needs_unconfirmed = "Desteği doğrulanmamış uygulama sayısı {count}. Bunları görmek için tam destek filtresini kapatın."
 needs_clear_all = "Tümünü temizle"
 needs_find_feature = "Özellik ara"
 needs_no_feature = "Bu adda bir özellik yok."

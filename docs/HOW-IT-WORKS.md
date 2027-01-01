@@ -63,6 +63,7 @@ Search also reads features from the words, such as GPU rendering in "terminal wi
 
 - **Unknown is never "no".** An app with no claim for a needed feature is left out and counted: "21 more apps have no claim yet for Vim keybindings: unknown, not missing." Asking to include them lists them after the others.
 - Several needed features must all be there, and apps that fully have them come first. At most 10 at a time.
+- In the desktop app, select one or more features in a search or category, then choose **Full support only**. Every selected feature must have a `yes` claim for your system. Partial support and plugins are excluded. The app counts unconfirmed matches separately. Turn off the filter to show them again. Removing the last selected feature resets the switch.
 - `--without` keeps apps with no claim. A feature cannot be both needed and left out.
 - A name that is not a feature is refused with the closest ids.
 - A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.

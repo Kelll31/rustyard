@@ -659,7 +659,16 @@ impl Rustyard {
                 self.clear_needs();
                 self.shown = PAGE;
             }
-            Message::IncludeUnknown(on) => self.include_unknown = on,
+            Message::IncludeUnknown(on) => self.include_unknown = on && self.support != search::Support::Full,
+            Message::FullSupport(on) => {
+                self.support = if on && !self.need.is_empty() {
+                    self.include_unknown = false;
+                    search::Support::Full
+                } else {
+                    search::Support::Any
+                };
+                self.shown = PAGE;
+            }
             Message::ToggleFeatures => {
                 self.features_open = !self.features_open;
                 self.feature_find.clear();

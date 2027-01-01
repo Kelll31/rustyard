@@ -419,6 +419,9 @@ library_path_shell = "Псевдоніми, функції та кеш шлях�
 library_path_error = "Не вдалося завершити перевірку PATH. {error}"
 
 needs_features = "Особливості"
+needs_full_support = "Лише повна підтримка"
+needs_no_full_support = "Тут немає програм із підтвердженою повною підтримкою всіх вибраних функцій."
+needs_unconfirmed = "Програм із непідтвердженою підтримкою — {count}. Щоб переглянути їх, вимкніть фільтр повної підтримки."
 needs_clear_all = "Очистити все"
 needs_find_feature = "Знайти функцію"
 needs_no_feature = "Такої функції тут немає."

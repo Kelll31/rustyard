@@ -419,6 +419,9 @@ library_path_shell = "シェルのエイリアス、関数、パスのキャッ�
 library_path_error = "PATH の確認を完了できませんでした。{error}"
 
 needs_features = "機能"
+needs_full_support = "完全対応のみ"
+needs_no_full_support = "選択したすべての機能への完全対応が確認されたアプリはありません。"
+needs_unconfirmed = "対応状況が未確認のアプリは {count} 件です。「完全対応のみ」をオフにすると表示できます。"
 needs_clear_all = "すべてクリア"
 needs_find_feature = "機能を検索"
 needs_no_feature = "該当する機能はありません。"

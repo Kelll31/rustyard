@@ -42,6 +42,7 @@ From the workspace root, use the pinned toolchain and a populated Cargo cache. O
 cargo xtask gui-preview --list --json
 cargo xtask gui-preview --screen settings --locale ja --json
 cargo xtask gui-preview --screen search --query "text editor" --locale en --json
+cargo xtask gui-preview --screen feature-support --locale en --step "click:Full support only" --size 860x560 --doctor --json
 cargo xtask gui-preview --screen card --app bat --step scroll:400 --locale zh-CN --json
 cargo xtask gui-preview --screen card --app bat --locale en --step f1 --step escape --json
 cargo xtask gui-preview --screen settings --locale en --step click:Language --json

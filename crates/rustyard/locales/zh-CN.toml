@@ -419,6 +419,9 @@ library_path_shell = "Shell 别名、函数和缓存的路径可能会影响实�
 library_path_error = "无法完成 PATH 检查。{error}"
 
 needs_features = "特性"
+needs_full_support = "仅显示完全支持的应用"
+needs_no_full_support = "暂无已确认完全支持所有选定特性的应用。"
+needs_unconfirmed = "有 {count} 个应用的支持情况尚未确认。关闭完全支持筛选后可选择显示这些应用。"
 needs_clear_all = "清除全部"
 needs_find_feature = "查找特性"
 needs_no_feature = "这里没有该名称的特性。"

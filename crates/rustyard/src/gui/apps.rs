@@ -1298,11 +1298,14 @@ impl Rustyard {
             s.query == self.query
                 && s.need == self.need
                 && s.include_unknown == self.include_unknown
+                && s.support == self.support
+                && s.os == self.host.platform.os
                 && std::ptr::eq(s.index.as_ptr(), Arc::as_ptr(&self.index))
         });
         if !fresh {
-            let found = search::find(&self.index, &self.list_query(&self.query, None, false));
-            let also = search::also(&self.index, &self.list_query(&self.query, None, false))
+            let query = self.list_query(&self.query, None, false);
+            let found = search::find_with_support(&self.index, &query, self.support);
+            let also = search::also_with_support(&self.index, &query, self.support)
                 .into_iter()
                 .filter_map(|found| {
                     let at = self
@@ -1328,6 +1331,8 @@ impl Rustyard {
                 query: self.query.clone(),
                 need: self.need.clone(),
                 include_unknown: self.include_unknown,
+                support: self.support,
+                os: self.host.platform.os,
                 index: Arc::downgrade(&self.index),
                 hits,
                 also,
@@ -1373,6 +1378,8 @@ impl Rustyard {
                 && b.sort == self.sort
                 && b.need == self.need
                 && b.include_unknown == self.include_unknown
+                && b.support == self.support
+                && b.os == self.host.platform.os
                 && std::ptr::eq(b.index.as_ptr(), Arc::as_ptr(&self.index))
         });
         if !fresh {
@@ -1384,6 +1391,8 @@ impl Rustyard {
                 sort: self.sort,
                 need: self.need.clone(),
                 include_unknown: self.include_unknown,
+                support: self.support,
+                os: self.host.platform.os,
                 apps,
                 unknown,
             });
@@ -1397,7 +1406,7 @@ impl Rustyard {
         let all = &self.index.apps;
         if !self.need.is_empty() {
             let q = self.list_query("", self.category.as_deref(), self.desktop_only);
-            let found = search::find(&self.index, &q);
+            let found = search::find_with_support(&self.index, &q, self.support);
             let unknown = self.unknowns(&found);
             let position = |hit: &search::Hit| all.iter().position(|a| std::ptr::eq(a, hit.app));
             return (found.hits.iter().filter_map(position).collect(), unknown);
@@ -2358,6 +2367,8 @@ mod tests {
             query: app.query.clone(),
             need: Vec::new(),
             include_unknown: false,
+            support: search::Support::Any,
+            os: app.host.platform.os,
             index: Arc::downgrade(&app.index),
             hits: vec![(cli, None), (desktop, None)],
             also: Vec::new(),
