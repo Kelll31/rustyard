@@ -277,6 +277,18 @@ fn for_rows_in<'a>(t: I18n, old: &str, rel: Relation, line: f32) -> Element<'a, 
     .into()
 }
 
+fn stars_over<'a>(t: I18n, app: &App, under: Option<String>) -> Element<'a, Message> {
+    let stars = rich_text![
+        span::<(), _>("★ ").color(style::ORANGE),
+        span(short_number(app.meta.stars))
+    ]
+    .size(13)
+    .line_height(1.15)
+    .font(t.medium_font());
+    let under = under.map(|u| faint(t, u).size(11.5).line_height(1.15).wrapping(text::Wrapping::None));
+    column![stars, under].spacing(1).width(FILL).into()
+}
+
 fn card_body<'a>(
     t: I18n,
     app: &'a App,
@@ -427,19 +439,19 @@ fn empty_search<'a>(t: I18n, query: &str) -> Element<'a, Message> {
 }
 
 impl Rustyard {
+    pub(super) fn action_width(&self) -> f32 {
+        match self.t().locale() {
+            Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk | Locale::Vi => 104.0,
+            Locale::En | Locale::ZhCn => 84.0,
+        }
+    }
+
     pub(super) fn action<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
         let t = self.t();
-        let width = if matches!(
-            t.locale(),
-            Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk | Locale::Vi
-        ) {
-            104
-        } else {
-            84
-        };
+        let width = self.action_width();
         let id = app.id().to_string();
         if self.busy.contains_key(app.id()) {
-            return self.busy_button(app.id(), width as f32, 30.0);
+            return self.busy_button(app.id(), width, 30.0);
         }
         if app.manifest.kind != Kind::Application {
             return badge(t, t.kind(app.manifest.kind), Tone::Neutral);
@@ -491,32 +503,12 @@ impl Rustyard {
             let names: Vec<&str> = alts.iter().map(|a| self.index.incumbent_name(a.name())).collect();
             (names.join(", "), app.manifest.overall_relation())
         });
-        let theme = self.theme();
         let t = self.t();
-        let mut meta = row![
-            rich_text![
-                span::<(), _>("★ ").color(style::ORANGE),
-                span(short_number(app.meta.stars)).color(style::muted(&theme))
-            ]
-            .size(13.5)
-            .font(t.ui_font())
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center);
-        if app.meta.rust_percent > 0 {
-            meta = meta.push(
-                muted(t, t.apps_rust_pct(app.meta.rust_percent, app.language()))
-                    .size(13.5)
-                    .line_height(1.1),
-            );
-        }
-        let meta = row![meta.width(FILL), self.action(app)]
+        let share = (app.meta.rust_percent > 0).then(|| t.apps_rust_pct(app.meta.rust_percent, app.language()));
+        let meta = row![stars_over(t, app, share), self.install_or_collect(app)]
             .spacing(8)
             .align_y(Alignment::Center);
-        let logo = row![self.framed(app.id(), &app.manifest.name, 46.0), self.basket_button(app)]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .into();
+        let logo = self.framed(app.id(), &app.manifest.name, 46.0);
         let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
         let body = card_body(t, app, (&old, rel), width, logo, meta, notes);
         button(container(stack![body, card_art(app)]).clip(true))
@@ -672,18 +664,8 @@ impl Rustyard {
                 .width(FILL)
                 .clip(true),
             container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
-            self.basket_button(app),
-            container(self.action(app))
-                .width(
-                    if matches!(
-                        t.locale(),
-                        Locale::Ja | Locale::Ru | Locale::Tr | Locale::Uk | Locale::Vi
-                    ) {
-                        104
-                    } else {
-                        96
-                    }
-                )
+            container(self.install_or_collect(app))
+                .width(self.install_or_collect_width())
                 .align_x(Alignment::End),
         ]
         .spacing(14)
@@ -967,32 +949,16 @@ impl Rustyard {
 
     fn shop_card<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
         let t = self.t();
-        let theme = self.theme();
-        let meta = rich_text![
-            span::<(), _>("★ ").color(style::ORANGE),
-            span(short_number(app.meta.stars)).color(style::muted(&theme)),
-            span(match &app.manifest.category {
-                Some(c) => format!("  ·  {}", t.category(c)),
-                None => String::new(),
-            })
-            .color(style::faint(&theme)),
-        ]
-        .size(12.5)
-        .font(t.ui_font())
-        .wrapping(text::Wrapping::None);
+        let category = app.manifest.category.as_deref().map(|c| t.category(c).to_string());
         let info = column![shop_name_in(t, &app.manifest.name), shop_about(t, app)]
             .spacing(4)
             .width(FILL);
         button(
             column![
-                row![
-                    self.framed(app.id(), &app.manifest.name, 56.0),
-                    info,
-                    self.basket_button(app)
-                ]
-                .spacing(14)
-                .align_y(Alignment::Start),
-                row![container(meta).width(FILL).clip(true), self.action(app)]
+                row![self.framed(app.id(), &app.manifest.name, 56.0), info]
+                    .spacing(14)
+                    .align_y(Alignment::Start),
+                row![stars_over(t, app, category), self.install_or_collect(app)]
                     .spacing(8)
                     .align_y(Alignment::Center),
             ]
@@ -2469,13 +2435,41 @@ mod tests {
     }
 
     #[test]
+    fn what_stands_beside_the_install_button_fits_in_every_language() {
+        let dir = std::env::temp_dir().join(format!("rustyard-card-foot-{}", std::process::id()));
+        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
+        let renderer = software_renderer();
+        let width = columns(page_width(1180.0)).1;
+        for language in LanguageChoice::ALL {
+            app.config.language = language;
+            let t = app.t();
+            for item in app.popular() {
+                let drawn = |room: f32| {
+                    let size = Size::new(room, 400.0);
+                    let (_, shop) = lay_out(app.shop_card(item), size, &renderer);
+                    let (_, card) = lay_out(app.card(item, None, room), size, &renderer);
+                    let of = |labels: &[(String, Rectangle)], text: &str| {
+                        labels.iter().find(|(label, _)| label == text).unwrap().1.width
+                    };
+                    let category = item.manifest.category.as_deref().map(|c| of(&shop, &t.category(c)));
+                    (
+                        category,
+                        of(&card, &t.apps_rust_pct(item.meta.rust_percent, item.language())),
+                    )
+                };
+                assert_eq!(drawn(width), drawn(900.0), "{} in {language:?}", item.id());
+            }
+        }
+    }
+
+    #[test]
     fn search_descriptions_fit_beside_the_basket_button() {
         let dir = std::env::temp_dir().join(format!("rustyard-basket-width-{}", std::process::id()));
         let app = Rustyard::boot_in(Paths::under(dir)).0;
         let renderer = software_renderer();
         let mut item = app.index.app("ripgrep").unwrap().clone();
         item.manifest.description = Some("Wide words WWW WWW ".repeat(9));
-        assert!(app.basket_button(&item).is_some());
+        assert!(app.basket_action(&item).is_some());
         for width in [530.0, 560.0, 780.0] {
             let (_, labels) = lay_out(app.result_row(&item, None), Size::new(width, 400.0), &renderer);
             let (shown, bounds) = labels.iter().find(|(t, _)| t.starts_with("Wide")).unwrap();

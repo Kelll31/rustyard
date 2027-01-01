@@ -2,6 +2,8 @@ use super::*;
 use iced::widget::column;
 use packs::Status;
 
+const BASKET_WIDTH: f32 = 34.0;
+
 impl Rustyard {
     pub(super) fn selection_status(&self, app: Option<&App>) -> Status {
         app.filter(|a| a.manifest.kind == Kind::Application)
@@ -32,14 +34,40 @@ impl Rustyard {
         Some((label, Message::SetBasket(app.id().to_owned(), !selected)))
     }
 
-    pub(super) fn basket_button(&self, app: &App) -> Option<Element<'static, Message>> {
-        let (label, action) = self.basket_action(app)?;
+    pub(super) fn install_or_collect<'a>(&'a self, app: &'a App) -> Element<'a, Message> {
+        if self.selection_status(Some(app)) != Status::Available {
+            return self.action(app);
+        }
+        let Some((label, collect)) = self.basket_action(app) else {
+            return self.action(app);
+        };
+        let t = self.t();
+        let id = app.id().to_owned();
         let selected = self.basket.contains(app.id());
-        let control = button(container(pixels::glyph(pixels::BASKET, 2.0)).center(30))
+        let install = button(text(t.common_install()).size(13).font(t.medium_font()).center())
+            .width(self.action_width() - 16.0)
+            .height(28)
             .padding(0)
-            .style(if selected { style::primary } else { style::secondary })
-            .on_press(action);
-        Some(hint(self.t(), control, label, tooltip::Position::Top))
+            .style(style::split_start)
+            .on_press(Message::Install(vec![id], Intent::Copy));
+        let collect = button(container(pixels::glyph(pixels::BASKET, 2.0)).center(FILL))
+            .width(BASKET_WIDTH)
+            .height(28)
+            .padding(0)
+            .style(style::split_end(selected))
+            .on_press(collect);
+        container(row![
+            install,
+            container(Space::new()).width(1).height(28).style(style::split_line),
+            hint(t, collect, label, tooltip::Position::Top),
+        ])
+        .padding(1)
+        .style(style::split)
+        .into()
+    }
+
+    pub(super) fn install_or_collect_width(&self) -> f32 {
+        self.action_width() - 16.0 + BASKET_WIDTH + 3.0
     }
 
     pub(super) fn basket_view(&self) -> Element<'_, Message> {
