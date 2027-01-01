@@ -58,6 +58,8 @@ category_server = "Sunucu"
 category_social = "Sosyal"
 category_system = "Sistem"
 category_terminal = "Terminal"
+search_as = "“{query}” olarak aranıyor"
+search_require = "{feature} zorunlu olsun"
 
 kind_application = "Uygulama"
 kind_library = "Kütüphane"

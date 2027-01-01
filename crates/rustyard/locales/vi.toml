@@ -58,6 +58,8 @@ category_server = "Máy chủ"
 category_social = "Mạng xã hội"
 category_system = "Hệ thống"
 category_terminal = "Terminal"
+search_as = "Tìm theo “{query}”"
+search_require = "Yêu cầu {feature}"
 
 kind_application = "Ứng dụng"
 kind_library = "Thư viện"

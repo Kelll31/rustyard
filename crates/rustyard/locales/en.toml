@@ -58,6 +58,8 @@ category_server = "Server"
 category_social = "Social"
 category_system = "System"
 category_terminal = "Terminal"
+search_as = "Interpreted as “{query}”"
+search_require = "Require {feature}"
 
 kind_application = "Application"
 kind_library = "Library"

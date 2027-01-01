@@ -1,3 +1,7 @@
+mod localized;
+
+pub use localized::{feature_aliases, translated_query};
+
 use crate::features::{Feature, Named, State, Vocabulary, state_of};
 use crate::manifest::{Alternative, Kind, Relation};
 use crate::platform::Os;
@@ -116,6 +120,10 @@ fn everything(index: &Index) -> Vec<Hit<'_>> {
 }
 
 fn found<'a>(index: &'a Index, query: &str, q: &str, os: Option<Os>, rank: bool) -> (Vec<Hit<'a>>, Reading<'a>) {
+    let translated = translated_query(index, query);
+    let query = translated.as_deref().unwrap_or(query);
+    let normalized = translated.as_deref().map(normalize);
+    let q = normalized.as_deref().unwrap_or(q);
     let incumbents = Incumbents::new(index);
     let vocabulary = match incumbents.get_normalized(q) {
         Some(_) => Vocabulary::new(&[]),
@@ -974,7 +982,10 @@ pub fn feature_ids(index: &Index, names: &[impl AsRef<str>]) -> Result<Vec<Strin
     let vocabulary = Vocabulary::new(&index.features);
     let mut ids: Vec<String> = Vec::new();
     for name in names.iter().map(|n| n.as_ref().trim()).filter(|n| !n.is_empty()) {
-        let Some(feature) = vocabulary.get(name) else {
+        let Some(feature) = vocabulary
+            .get(name)
+            .or_else(|| localized::feature_id(name).and_then(|id| index.feature(id)))
+        else {
             let closest: Vec<&str> = vocabulary.closest(name, 3).iter().map(|f| f.id.as_str()).collect();
             return Err(match closest.as_slice() {
                 [] => format!("unknown feature `{name}`"),

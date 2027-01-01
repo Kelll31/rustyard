@@ -58,6 +58,8 @@ category_server = "服务器"
 category_social = "社交"
 category_system = "系统"
 category_terminal = "终端"
+search_as = "按“{query}”搜索"
+search_require = "必须支持{feature}"
 
 kind_application = "应用"
 kind_library = "库"

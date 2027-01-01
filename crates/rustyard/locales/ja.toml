@@ -58,6 +58,8 @@ category_server = "サーバー"
 category_social = "ソーシャル"
 category_system = "システム"
 category_terminal = "ターミナル"
+search_as = "「{query}」として検索"
+search_require = "{feature} を必須にする"
 
 kind_application = "アプリ"
 kind_library = "ライブラリ"

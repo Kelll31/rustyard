@@ -39,6 +39,10 @@ Press `F1` in the desktop app or open **Settings → Keyboard shortcuts** to see
 
 Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". It matches the words against the names and aliases in [`registry/features.toml`](../registry/features.toml) by fixed rules; no AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each linking the project's own page.
 
+The [local search dictionary](../crates/core/src/search/aliases.json) recognizes common category and feature names in Chinese, Japanese, Russian, Turkish, Ukrainian and Vietnamese, regardless of the interface language. For example, `терминал с вкладками` searches like `terminal with tabs`, and `без телеметрии` asks for the Telemetry-free feature. Exact application and command names keep priority.
+
+The desktop app shows how it interpreted a translated query. Choose **Require** next to a recognized feature to narrow the results. Older catalogs without feature data still match the translated words. They cannot confirm feature support.
+
 **How words are read**
 
 - Case and punctuation don't matter. A plural ending in "s" reads like its singular ("split panes", "split pane"), and a long word ending in "ing" like its stem ("gpu render").

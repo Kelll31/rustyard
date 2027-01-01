@@ -58,6 +58,8 @@ category_server = "Сервер"
 category_social = "Соціальне"
 category_system = "Система"
 category_terminal = "Термінал"
+search_as = "Пошук за словами «{query}»"
+search_require = "Вимагати «{feature}»"
 
 kind_application = "Застосунок"
 kind_library = "Бібліотека"

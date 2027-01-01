@@ -296,6 +296,29 @@ impl Rustyard {
         Some(menu.into())
     }
 
+    pub(super) fn search_interpretation(&self) -> Option<Element<'_, Message>> {
+        let searched = self.searched.borrow();
+        let (query, features) = searched.as_ref()?.interpretation.as_ref()?;
+        let t = self.t();
+        let mut line = row![
+            muted(t, t.search_as(query))
+                .size(13.5)
+                .wrapping(text::Wrapping::WordOrGlyph)
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center);
+        if !features.is_empty() {
+            for (f, count) in self.menu_features() {
+                if count.is_some() && features.contains(&f.id) && !self.need.contains(&f.id) && self.can_press(&f.id) {
+                    line = line.push(
+                        small(t, t.search_require(&f.name), style::secondary).on_press(Message::Need(f.id.clone())),
+                    );
+                }
+            }
+        }
+        Some(line.wrap().vertical_spacing(6).into())
+    }
+
     fn feature_menu<'a>(&'a self, features: &[(&'a Feature, Option<usize>)]) -> Element<'a, Message> {
         let t = self.t();
         let typed = self.feature_find.trim().to_lowercase();
@@ -368,6 +391,7 @@ fn finds(f: &Feature, typed: &str) -> bool {
     typed.is_empty()
         || std::iter::once(&f.name)
             .chain(&f.aliases)
+            .chain(search::feature_aliases(&f.id))
             .any(|w| w.to_lowercase().contains(typed))
 }
 
@@ -400,6 +424,25 @@ mod tests {
             true => app.browsed().1,
             false => app.found(usize::MAX).3,
         }
+    }
+
+    #[test]
+    fn translated_search_offers_the_recognized_feature_without_requiring_it() {
+        let mut app = opened();
+        let _ = app.update(Message::Query("терминал с аппаратным ускорением".into()));
+        let before = listed(&app);
+        assert!(!before.is_empty());
+        assert!(app.need.is_empty());
+        assert!(app.search_interpretation().is_some());
+        let recognized = app.searched.borrow().as_ref().unwrap().interpretation.clone().unwrap();
+        assert_eq!(recognized.0, "terminal with gpu rendering");
+        assert_eq!(recognized.1, ["gpu-rendering"]);
+        assert!(finds(app.index.feature("gpu-rendering").unwrap(), "аппаратное"));
+        let _ = app.update(Message::Need("gpu-rendering".into()));
+        assert!(listed(&app).len() < before.len());
+        let _ = app.update(Message::ClearNeeds);
+        assert_eq!(listed(&app), before);
+        assert_eq!(app.query, "терминал с аппаратным ускорением");
     }
 
     #[test]

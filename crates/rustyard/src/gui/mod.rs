@@ -185,6 +185,7 @@ struct Found {
 
 struct Searched {
     query: String,
+    interpretation: Option<(String, Vec<String>)>,
     need: Vec<String>,
     include_unknown: bool,
     index: std::sync::Weak<Index>,
