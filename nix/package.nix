@@ -41,6 +41,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
       ../crates
       # Built into the program (include_str!).
       ../registry/index.json
+      ../registry/languages.toml
       # Built into the rustyard-site tool, which `cargo test` compiles.
       ../site
       ../packaging/linux
