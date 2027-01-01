@@ -5,6 +5,7 @@ mod beyond;
 mod chrome;
 mod dates;
 mod dialog;
+mod history;
 mod i18n;
 mod icons;
 mod language_menu;
@@ -146,6 +147,7 @@ enum Intent {
 #[derive(Debug, Clone)]
 enum Dialog {
     Shortcuts,
+    ClearHistory,
     Install {
         plans: Vec<Plan>,
         intent: Intent,
@@ -237,6 +239,9 @@ enum Message {
     ToggleShortcuts,
     Escape,
     FilterInstalled(String),
+    ShowHistory,
+    AskClearHistory,
+    HistoryCleared(bool),
     MeasureStorage,
     StorageMeasured(u64, install::storage::Sizes),
     LargestFirst(bool),
@@ -344,6 +349,7 @@ struct Rustyard {
     offered: std::cell::RefCell<Option<Offered>>,
     browsed: std::cell::RefCell<Option<Browsed>>,
     installed_query: String,
+    history: Option<history::Entries>,
     storage: library::Storage,
     category: Option<String>,
     section: String,
@@ -1080,6 +1086,7 @@ impl Rustyard {
             offered: std::cell::RefCell::new(None),
             browsed: std::cell::RefCell::new(None),
             installed_query: String::new(),
+            history: None,
             storage: library::Storage::default(),
             category: None,
             section: String::new(),

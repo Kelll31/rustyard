@@ -158,6 +158,7 @@ struct Run {
     geometry: Geometry,
     events: fs::File,
     frames: Vec<String>,
+    history_cleared: bool,
 }
 
 fn write_json(path: PathBuf, value: &Value) -> Result<(), String> {
@@ -238,6 +239,7 @@ impl Run {
             tree: Tree::empty(),
             events: fs::File::create_new(out.join("events.jsonl")).map_err(|e| e.to_string())?,
             frames: Vec::new(),
+            history_cleared: false,
             out,
         })
     }

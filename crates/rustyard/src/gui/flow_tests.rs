@@ -110,7 +110,7 @@ fn plan(id: &str, format: Format) -> Plan {
 
 fn asked(app: &Rustyard) -> Option<&str> {
     match app.dialog.as_ref()? {
-        Dialog::Shortcuts => None,
+        Dialog::Shortcuts | Dialog::ClearHistory => None,
         Dialog::Install { plans, .. } => Some(&plans[0].id),
         Dialog::Replace { choices, .. } => Some(&choices.rows[0].id),
         Dialog::Uninstall(r) => Some(&r.id),
@@ -605,6 +605,48 @@ fn suggestions_favor_more_shared_tools_and_can_be_hidden_for_the_session() {
 }
 
 #[test]
+fn app_history_survives_restart_and_requires_confirmation_to_clear() {
+    use iced::futures::{StreamExt, executor::block_on};
+    use iced_runtime::{Action, task::into_stream};
+
+    let (_home, mut app) = opened("history");
+    let _ = app.update(Message::Nav(Page::Apps));
+    let t = app.t();
+    assert!(my_apps_view(&app).1.contains(t.library_history()));
+    let _ = app.update(Message::ShowHistory);
+    assert!(my_apps_view(&app).1.contains(t.library_history_empty()));
+    let r = receipt("ripgrep", &[]);
+    receipts::save(&app.paths, &r).unwrap();
+    install::uninstall(&r, &app.paths, false).unwrap();
+    let _ = app.update(Message::Uninstalled(r.id, Ok(String::new())));
+    assert!(my_apps_view(&app).1.contains("ripgrep"));
+
+    let mut restarted = Rustyard::boot_in(app.paths.clone()).0;
+    restarted.walk = None;
+    let _ = restarted.update(Message::Nav(Page::Apps));
+    assert!(restarted.receipts.is_empty());
+    let _ = restarted.update(Message::ShowHistory);
+    assert!(my_apps_view(&restarted).1.contains("ripgrep"));
+    let _ = restarted.update(Message::AskClearHistory);
+    assert!(matches!(restarted.dialog, Some(Dialog::ClearHistory)));
+    let _ = restarted.update(Message::Escape);
+    assert!(restarted.dialog.is_none());
+    assert_eq!(install::activity::read(&app.paths).unwrap().len(), 1);
+    let _ = restarted.update(Message::AskClearHistory);
+    let mut clear = into_stream(restarted.update(Message::Confirm)).unwrap();
+    let Some(Action::Output(done)) = block_on(clear.next()) else {
+        panic!("missing clear result");
+    };
+    let _ = restarted.update(done);
+    let labels = my_apps_view(&restarted).1;
+    assert!(labels.contains(t.library_history_empty()));
+    assert!(!labels.contains(t.library_history_clear()));
+    assert!(install::activity::read(&app.paths).unwrap().is_empty());
+    let _ = restarted.update(Message::Escape);
+    assert!(restarted.history.is_none());
+}
+
+#[test]
 fn my_apps_measures_on_demand_and_discards_results_from_old_installations() {
     use iced::futures::{StreamExt, executor::block_on};
     use iced_runtime::{Action, task::into_stream};
@@ -1067,7 +1109,13 @@ fn an_app_rustyard_stops_managing_leaves_my_apps() {
 fn a_question_waits_until_the_progress_window_is_closed() {
     let (_home, mut app) = opened("after-run");
     let two = ids(&app, 2);
-    let _ = app.run_plans(vec![plan(&two[0], Format::Zip)], false, false, Vec::new(), true);
+    let _ = app.run_plans(
+        vec![plan(&two[0], Format::Zip)],
+        false,
+        false,
+        Vec::new(),
+        actions::RunMode::Watch,
+    );
     let _ = app.update(Message::PlansReady(
         Vec::new(),
         vec![Ok(plan(&two[1], Format::Msi))],
