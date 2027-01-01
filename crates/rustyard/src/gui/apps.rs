@@ -668,11 +668,7 @@ impl Rustyard {
         let line = row![
             self.framed(app.id(), &app.manifest.name, 36.0),
             about
-                .push(
-                    muted(t, clip(app.description(), ((self.page_width() - 300.0) / 7.2) as usize))
-                        .size(13.5)
-                        .wrapping(text::Wrapping::None)
-                )
+                .push(container(description_in(t, app.description(), 13.5, text::LineHeight::default())).height(18))
                 .width(FILL)
                 .clip(true),
             container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
@@ -2470,6 +2466,24 @@ mod tests {
 
     fn default_line() -> f32 {
         columns(page_width(chrome::settings(None).size.width)).1 - 44.0
+    }
+
+    #[test]
+    fn search_descriptions_fit_beside_the_basket_button() {
+        let dir = std::env::temp_dir().join(format!("rustyard-basket-width-{}", std::process::id()));
+        let app = Rustyard::boot_in(Paths::under(dir)).0;
+        let renderer = software_renderer();
+        let mut item = app.index.app("ripgrep").unwrap().clone();
+        item.manifest.description = Some("Wide words WWW WWW ".repeat(9));
+        assert!(app.basket_button(&item).is_some());
+        for width in [530.0, 560.0, 780.0] {
+            let (_, labels) = lay_out(app.result_row(&item, None), Size::new(width, 400.0), &renderer);
+            let (shown, bounds) = labels.iter().find(|(t, _)| t.starts_with("Wide")).unwrap();
+            let (count, drawn) = lines(shown, 13.5, text::LineHeight::default(), f32::INFINITY);
+            assert!(shown.ends_with('…'));
+            assert_eq!(count, 1.0);
+            assert!(drawn <= bounds.width + 0.5, "{shown} needs {drawn} in {bounds:?}");
+        }
     }
 
     #[test]
