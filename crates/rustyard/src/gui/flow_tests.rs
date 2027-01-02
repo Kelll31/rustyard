@@ -25,6 +25,27 @@ fn opened(name: &str) -> (Home, Rustyard) {
     (Home(dir), app)
 }
 
+#[test]
+fn sidebar_links_fit_on_one_line_in_every_language() {
+    let (_home, mut app) = opened("sidebar-links");
+    let renderer = visual::software_renderer();
+    for language in LanguageChoice::ALL {
+        app.config.language = language;
+        let t = app.t();
+        let (panel, labels) = visual::lay_out(app.sidebar(), chrome::MIN_SIZE, &renderer);
+        for label in [t.common_discord(), t.common_star()] {
+            let (_, shown) = labels
+                .iter()
+                .find(|(text, _)| text == label)
+                .unwrap_or_else(|| panic!("missing {label} in {language:?}"));
+            let text = t.text(label).size(sidebar::FOOTER_LINK_SIZE);
+            let (full, _) = visual::lay_out::<Message>(text.into(), iced::Size::INFINITE, &renderer);
+            assert_eq!(shown.size(), full.size(), "{label} in {language:?}");
+            assert!(shown.is_within(&panel.bounds()), "{label} in {language:?}");
+        }
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn the_native_frame_leaves_the_top_row_of_window_buttons_clickable() {
